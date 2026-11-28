@@ -77,3 +77,4 @@ expect lists only deterministic killers; flaky killers are noted, not expected
 - G2 / play_match: PREDICTED. test_trap_empty_log_skips_import (the trap imports with an empty log)
 - WH1 / slumbot_why: PREDICTED. test_ties_count_half: the judged decision has a split outcome, and a tie counted 0 changes true_equity and the cause
 - WH2 / slumbot_why: PREDICTED. test_unknown_cards_null_empty_or_missing_do_not_crash (with the key test back in explain, a null or empty bot_hole reaches true_equity and crashes)
+- WH3 / slumbot_why: PREDICTED. test_unknown_cards_final_fold_is_unknown_not_a_crash (a null-cards hand ending in a fold reaches the judged check before explain; with the key test it crashes in true_equity)
