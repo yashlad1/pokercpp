@@ -32,6 +32,15 @@ FIXED HERE, so the implementer must match them:
                                  "covered_weighted_pct": float 0-100, "mean_log_score": float}}}.
        One decision of ours = one row; street field 0/3/4/5 = preflop/flop/turn/river.
        Dead cards for a decision: our hole + the board cards shown on that street.
+
+Like-for-like metrics (added after #191 review; same JSON row, per street, existing keys stay):
+  in_top_count(w, shown, k)          -> bool: shown is among the top k combos by weight; ties at
+                                        the cutoff broken by combo key, ascending.
+  log_score_hard(shown, hard_set, n_live, eps=0.05) -> float: log(P * n_live) with
+                                        P = (1-eps)/|H| if shown in H else eps/(n_live-|H|);
+                                        0 when H holds every live combo (P = 1/n_live).
+  JSON adds "covered_weighted_count_pct" (k = len(hard_range(frac, dead)) per decision) and
+  "mean_log_score_hard" (mean of log_score_hard, N = live combos = C(52-dead, 2)).
 """
 import itertools
 import json
@@ -289,3 +298,86 @@ def test_cli_two_runs_are_identical():
         a = run_cli(d, "a.json")
         b = run_cli(d, "b.json")
     assert a == b
+
+
+# ---- like-for-like metrics: in_top_count / log_score_hard ------------------------------
+
+def test_in_top_count_with_tie_at_cutoff():
+    f = lab().in_top_count
+    w = {"a": 3.0, "b": 2.0, "c": 2.0, "d": 1.0}
+    assert f(w, "a", 1) and not any(f(w, x, 1) for x in "bcd")
+    # k=2 cuts through the b/c tie: ascending key order keeps b, drops c
+    assert f(w, "a", 2) and f(w, "b", 2) and not f(w, "c", 2) and not f(w, "d", 2)
+    assert all(f(w, x, 3) for x in "abc") and not f(w, "d", 3)
+    assert all(f(w, x, 4) for x in "abcd")
+    assert f({k: v * 7 for k, v in w.items()}, "b", 2), "scale-free"
+
+
+def test_log_score_hard_by_hand():
+    f = lab().log_score_hard
+    H = {"a", "b", "c", "d"}                      # 4 of 10 live combos
+    assert abs(f("a", H, 10) - math.log(0.95 / 4 * 10)) < 1e-12       # inside H: log 2.375
+    assert abs(f("z", H, 10) - math.log(0.05 / 6 * 10)) < 1e-12       # outside: log 0.08333
+    assert abs(f("a", H, 10, eps=0.2) - math.log(0.8 / 4 * 10)) < 1e-12
+    allc = {str(i) for i in range(10)}
+    assert abs(f("3", allc, 10)) < 1e-12, "H = every live combo: uniform, score 0"
+
+
+# CLI values by hand. Dead cards = our hole + board shown on the street; N = C(52 - dead, 2);
+# H = hard_range(frac, dead) (public function, used only for |H|); Slumbot's hand is in H or not.
+def expected_hard_log_means():
+    rl = lab()
+    tot = {}
+    for h in HANDS:
+        shown = key(*h["bot_hole"])
+        for d in h["decisions"]:
+            nb = {0: 0, 3: 3, 4: 4, 5: 5}[d["street"]]
+            dead = tuple(h["hole"]) + tuple(h["board"][:nb])
+            n = math.comb(52 - len(dead), 2)
+            hs = rl.hard_range(d["range"], dead)
+            if len(hs) == n:
+                v = 0.0
+            elif shown in hs:
+                v = math.log((1 - 0.05) / len(hs) * n)
+            else:
+                v = math.log(0.05 / (n - len(hs)) * n)
+            tot.setdefault(d["street"], []).append(v)
+    names = {0: "preflop", 3: "flop", 4: "turn", 5: "river"}
+    return {names[s]: sum(v) / len(v) for s, v in tot.items()}
+
+
+def test_cli_new_keys_per_street():
+    with tempfile.TemporaryDirectory() as d:
+        _, js = run_cli(d, "o.json")
+    streets = json.loads(js)["streets"]
+    want = expected_hard_log_means()
+    for name in EXPECT:
+        row = streets[name]
+        assert "covered_weighted_count_pct" in row, name
+        assert "mean_log_score_hard" in row, name
+        assert abs(row["mean_log_score_hard"] - want[name]) < 1e-6, name
+    # H4 preflop range 1.0 => k = every combo => covered; every count is a multiple of 1/n
+    assert streets["preflop"]["covered_weighted_count_pct"] >= 25.0 - 1e-6
+    for name, (n, _) in EXPECT.items():
+        c = streets[name]["covered_weighted_count_pct"] * n / 100.0
+        assert abs(c - round(c)) < 1e-6, name
+
+
+def test_cli_range_one_means_uniform_and_fully_covered():
+    # range 1.0 on every street: k = N, so every shown hand is in the top k; H = all, score 0
+    one = [hand("b200c/kk/kk/kk", 0, ["9c", "2c"], ["Qh", "Jh"], ["Td", "4s", "3d", "8c", "Ks"],
+                [dec(0, "c", 1.0), dec(3, "k", 1.0), dec(4, "k", 1.0), dec(5, "k", 1.0)]),
+           hand("b250c/kk/kk/kk", 1, ["Ad", "Kc"], ["8d", "3c"], ["9s", "5h", "2d", "Jc", "6h"],
+                [dec(0, "b250", 1.0), dec(3, "k", 1.0), dec(4, "k", 1.0), dec(5, "k", 1.0)])]
+    with tempfile.TemporaryDirectory() as d:
+        log = pathlib.Path(d) / "o.jsonl"
+        log.write_text("".join(json.dumps(h) + "\n" for h in one))
+        out = pathlib.Path(d) / "o.json"
+        r = subprocess.run([sys.executable, str(TOOL), str(log), "--out", str(out)],
+                           capture_output=True, text=True)
+        assert r.returncode == 0, r.stdout + r.stderr
+        streets = json.loads(out.read_text())["streets"]
+    for name in ("preflop", "flop", "turn", "river"):
+        assert streets[name]["n"] == 2
+        assert abs(streets[name]["covered_weighted_count_pct"] - 100.0) < 1e-6, name
+        assert abs(streets[name]["mean_log_score_hard"]) < 1e-9, name
