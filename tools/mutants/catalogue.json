@@ -502,5 +502,16 @@
    "slumbot_luck"
   ],
   "why_survives": ""
+ },
+ {
+  "id": "LK3",
+  "file": "tools/slumbot_luck.py",
+  "find": "return 3 if mask & 0x100F == 0x100F else -1",
+  "replace": "return -1",
+  "what": "the A-5 wheel is no longer a straight in the 7-card strength",
+  "expect": [
+   "slumbot_luck_eval"
+  ],
+  "why_survives": ""
  }
 ]
