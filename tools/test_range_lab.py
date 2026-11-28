@@ -520,3 +520,18 @@ def test_cli_postflop_only_scores_preflop_with_the_hard_range():
     assert abs(row["covered_weighted_count_pct"] - row["covered_hard_pct"]) < 1e-9
     assert row["mean_log_score_hard"] == base["preflop"]["mean_log_score_hard"]
     assert pf["flop"]["mean_log_score"] != base["flop"]["mean_log_score"], "flop starts from the prior"
+
+
+def test_cli_skips_hands_without_slumbots_cards():
+    # a hand whose bot_hole is null, [] or missing is counted in no street and changes no score
+    for label, bot in (("null", None), ("empty", []), ("missing", "drop")):
+        extra = hand("b200c/kk/kk/kk", 0, ["9c", "2c"], bot, ["Td", "4s", "3d", "8c", "Ks"],
+                     [dec(0, "c", 0.45), dec(3, "k", 0.45), dec(4, "k", 0.45), dec(5, "k", 0.45)])
+        if bot == "drop":
+            del extra["bot_hole"]
+        with tempfile.TemporaryDirectory() as d:
+            base = run_flags(d, [], "base.json")[1]
+            log = pathlib.Path(d) / "x.jsonl"
+            log.write_text("".join(json.dumps(h) + "\n" for h in [*HANDS, extra]))
+            got = run_flags(d, [], "x.json", logs=[log])[1]
+        assert got == base, label
