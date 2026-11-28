@@ -45,7 +45,7 @@ def judged(h):
     ds = h["decisions"]
     if ds and ds[-1]["sent"] == "f":
         f = ds[-1]
-        if "bot_hole" not in h or true_equity(h["hole"], h["bot_hole"], h["board"][:f["street"]]) >= required(f):
+        if not h.get("bot_hole") or true_equity(h["hole"], h["bot_hole"], h["board"][:f["street"]]) >= required(f):
             return f
         ds = ds[:-1]
     puts = [d for d in ds if d["sent"][0] in "cb"]
@@ -54,7 +54,7 @@ def judged(h):
 
 def explain(h, d):
     """(true_equity, required, cause, why) for one big loss."""
-    if "bot_hole" not in h:
+    if not h.get("bot_hole"):
         return None, None, "unknown (cards not shown)", "Slumbot's cards were not shown."
     if d is None:
         return None, None, "blinds only", "Only blinds went in, no decision of ours put chips in."

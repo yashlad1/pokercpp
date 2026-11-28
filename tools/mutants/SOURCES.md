@@ -76,3 +76,4 @@ expect lists only deterministic killers; flaky killers are noted, not expected
 - LK3 / slumbot_luck_eval: PREDICTED. a wheel (A2345) must rank as a five-high straight and agree with pokerkit (applied by hand: 3 of 16 eval tests fail, the 19 luck tests still pass)
 - G2 / play_match: PREDICTED. test_trap_empty_log_skips_import (the trap imports with an empty log)
 - WH1 / slumbot_why: PREDICTED. test_ties_count_half: the judged decision has a split outcome, and a tie counted 0 changes true_equity and the cause
+- WH2 / slumbot_why: PREDICTED. test_unknown_cards_null_empty_or_missing_do_not_crash (with the key test back in explain, a null or empty bot_hole reaches true_equity and crashes)
