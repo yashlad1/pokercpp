@@ -73,3 +73,4 @@ expect lists only deterministic killers; flaky killers are noted, not expected
 - G1 / import_logs: PREDICTED. test_bare_subcommand_text_does_not_block (the bare pattern matches the dummy process and refuses)
 - G2 / play_match: PREDICTED. test_trap_empty_log_skips_import (the trap imports with an empty log)
 - RL1 / range_lab: PREDICTED. test_update_never_zeroes_a_weight_and_keeps_the_floor (with alpha 0 the weights of weak combos fall below 5% of the mean)
+- RL2 / range_lab: PREDICTED. test_in_top_count_with_tie_at_cutoff (k=2 cuts the b/c tie: ascending keeps b, descending would keep c)

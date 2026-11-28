@@ -109,6 +109,19 @@ def in_top_mass(w, shown, mass):
     return False
 
 
+def in_top_count(w, shown, k):
+    """Is shown among the k heaviest combos? Ties at the cutoff go by combo key, ascending."""
+    return shown in sorted(w, key=lambda c: (-w[c], c))[:k]
+
+
+def log_score_hard(shown, hard_set, n_live, eps=0.05):
+    """log(P * n_live) with P the hard range's own probability: (1-eps)/|H| inside, eps/(N-|H|) outside."""
+    if len(hard_set) == n_live:
+        return 0.0
+    p = (1 - eps) / len(hard_set) if shown in hard_set else eps / (n_live - len(hard_set))
+    return math.log(p * n_live)
+
+
 def log_score(w, shown):
     return math.log(w[shown] * len(w) / sum(w.values()))
 
@@ -141,7 +154,7 @@ def rates(hands):
 
 def measure(hands):
     R = rates(hands)
-    acc = collections.defaultdict(lambda: [0, 0, 0, 0.0])  # n, hard, weighted, log
+    acc = collections.defaultdict(lambda: [0, 0, 0, 0.0, 0, 0.0])  # n, hard, weighted, log, count-matched, hard log
     for h in hands:
         by_st = collections.defaultdict(list)
         for d in h["decisions"]:
@@ -163,11 +176,15 @@ def measure(hands):
             for d in by_st[st]:
                 row = acc[st]
                 row[0] += 1
-                row[1] += shown in hard_range(d["range"], dead)
+                hs = hard_range(d["range"], dead)
+                row[1] += shown in hs
+                row[4] += in_top_count(w, shown, len(hs))
+                row[5] += log_score_hard(shown, hs, math.comb(52 - len(dead), 2))
                 row[2] += in_top_mass(w, shown, d["range"])
                 row[3] += log_score(w, shown)
     return {STREETS[st]: {"n": r[0], "covered_hard_pct": 100 * r[1] / r[0],
-                          "covered_weighted_pct": 100 * r[2] / r[0], "mean_log_score": r[3] / r[0]}
+                          "covered_weighted_pct": 100 * r[2] / r[0], "mean_log_score": r[3] / r[0],
+                          "covered_weighted_count_pct": 100 * r[4] / r[0], "mean_log_score_hard": r[5] / r[0]}
             for st, r in sorted(acc.items())}
 
 
@@ -178,10 +195,10 @@ def main():
     a = ap.parse_args()
     hands = [json.loads(line) for p in a.logs for line in open(p) if line.strip()]
     streets = measure(hands)
-    print(f"{'street':8}{'n':>6}{'hard %':>9}{'weighted %':>12}{'mean log':>10}")
+    print(f"{'street':8}{'n':>6}{'hard %':>9}{'wtd mass %':>12}{'wtd count %':>13}{'wtd log':>9}{'hard log':>10}")
     for name, r in streets.items():
         print(f"{name:8}{r['n']:>6}{r['covered_hard_pct']:>9.1f}{r['covered_weighted_pct']:>12.1f}"
-              f"{r['mean_log_score']:>10.3f}")
+              f"{r['covered_weighted_count_pct']:>13.1f}{r['mean_log_score']:>9.3f}{r['mean_log_score_hard']:>10.3f}")
     if a.out:
         pathlib.Path(a.out).write_text(json.dumps({"streets": streets}, indent=1))
 

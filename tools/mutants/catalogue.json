@@ -491,5 +491,16 @@
    "range_lab"
   ],
   "why_survives": ""
+ },
+ {
+  "id": "RL2",
+  "file": "tools/range_lab.py",
+  "find": "sorted(w, key=lambda c: (-w[c], c))[:k]",
+  "replace": "sorted(sorted(w, reverse=True), key=w.get, reverse=True)[:k]",
+  "what": "ties at the count cutoff broken by descending combo key",
+  "expect": [
+   "range_lab"
+  ],
+  "why_survives": ""
  }
 ]
