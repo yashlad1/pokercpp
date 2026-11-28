@@ -70,6 +70,8 @@ expect lists only deterministic killers; flaky killers are noted, not expected
 - D2 / logging: MEASURED on #179 (b1 asserts build_info preflop_realization == 0.85)
 - SR1 / slumbot_report: PREDICTED. test_calibration_buckets: the 0.7-0.8 bucket holds one split (0 chips) and must show 0 wins
 - SE1 / slumbot_exit: PREDICTED. test_unreachable_server_exits_nonzero: every request fails, the session stops early, and the exit code must not be 0
+- MS1 / slumbot_ci: PREDICTED. test_b_failing_session_stops_the_rest: the stub fails session 2 and session 3 must not run
+- MS2 / slumbot_ci: PREDICTED. test_e_failed_report_makes_the_run_red: the session exits 0 but its log is unparseable, so the report crashes and the script must exit non-zero
 - G1 / import_logs: PREDICTED. test_bare_subcommand_text_does_not_block (the bare pattern matches the dummy process and refuses)
 - LK1 / slumbot_luck: PREDICTED. test_split_counts_half: the split hand needs the tie counted half (eq 23/44, adjusted +909.09, not -15454.5)
 - LK2 / slumbot_luck: PREDICTED. test_river_showdown_no_all_in_several_streets: the corrections weight by the pot at the deal (400, 1000, 2200), so the pot after the street's betting gives a different street_chips
