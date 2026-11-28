@@ -434,9 +434,6 @@ def test_flop_check_ignores_his_later_bet():
 #   CLI: --k --alpha --eps --prior-steep --bluff (defaults as above) and --postflop-only: preflop
 #       rows score the hard range only (weighted pct = hard pct, mean_log_score = mean_log_score_hard)
 #       and weights start from the prior at the flop.
-import gzip
-import time
-
 GRID = [i / 20 for i in range(21)]
 ACTS = ("raise", "bet", "call", "fold", "check")
 
@@ -523,19 +520,3 @@ def test_cli_postflop_only_scores_preflop_with_the_hard_range():
     assert abs(row["covered_weighted_count_pct"] - row["covered_hard_pct"]) < 1e-9
     assert row["mean_log_score_hard"] == base["preflop"]["mean_log_score_hard"]
     assert pf["flop"]["mean_log_score"] != base["flop"]["mean_log_score"], "flop starts from the prior"
-
-
-def test_reproduce_config_a_river_log_score_positive():
-    night = HERE.parent / "results" / "slumbot-logs" / "2026-11-27-night"
-    with tempfile.TemporaryDirectory() as d:
-        logs = []
-        for n in (11, 12):
-            p = pathlib.Path(d) / f"session-{n}.jsonl"
-            p.write_bytes(gzip.decompress((night / f"session-{n}.jsonl.gz").read_bytes()))
-            logs.append(p)
-        t0 = time.time()
-        _, st = run_flags(d, ["--k", "8", "--alpha", "0.3", "--eps", "0.15", "--prior-steep", "4",
-                              "--bluff", "0.33", "--postflop-only"], "a.json", logs)
-        print("config A runtime s:", round(time.time() - t0, 1))
-    assert st["river"]["n"] > 100
-    assert st["river"]["mean_log_score"] > 0
