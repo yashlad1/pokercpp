@@ -381,3 +381,42 @@ def test_cli_range_one_means_uniform_and_fully_covered():
         assert streets[name]["n"] == 2
         assert abs(streets[name]["covered_weighted_count_pct"] - 100.0) < 1e-6, name
         assert abs(streets[name]["mean_log_score_hard"]) < 1e-9, name
+
+
+# ---- no lookahead (#37): a decision sees only Slumbot's actions BEFORE it -----------------
+
+def street_rows(h):
+    with tempfile.TemporaryDirectory() as d:
+        log = pathlib.Path(d) / "one.jsonl"
+        log.write_text(json.dumps(h) + "\n")
+        out = pathlib.Path(d) / "one.json"
+        r = subprocess.run([sys.executable, str(TOOL), str(log), "--out", str(out)],
+                           capture_output=True, text=True)
+        assert r.returncode == 0, r.stdout + r.stderr
+        return json.loads(out.read_text())["streets"]
+
+
+def assert_rows_equal(a, b, street):
+    assert a[street]["n"] == b[street]["n"]
+    for k, v in a[street].items():
+        assert abs(v - b[street][k]) < 1e-9, (street, k, v, b[street][k])
+
+
+def test_river_decision_ignores_slumbots_response_to_our_bet():
+    # We are the big blind (act first postflop). Identical up to our river bet b500; only his
+    # answer differs: fold vs call. Our river decision is the last one.
+    args = (0, ["9c", "2c"], ["Qh", "Jh"], ["Td", "4s", "3d", "8c", "Ks"])
+    decs = [dec(0, "c", 0.45), dec(3, "k", 0.45), dec(4, "k", 0.45), dec(5, "b500", 0.45)]
+    fold = street_rows(hand("b200c/kk/kk/b500f", *args, decs))
+    call = street_rows(hand("b200c/kk/kk/b500c", *args, decs))
+    assert_rows_equal(fold, call, "river")
+
+
+def test_flop_check_ignores_his_later_bet():
+    # Our flop check, then his flop bet (and our call) vs. he checks behind. The check decision
+    # must score the same. Only the check is listed as a decision in both logs.
+    args = (0, ["9c", "2c"], ["Qh", "Jh"], ["Td", "4s", "3d"])
+    decs = [dec(0, "c", 0.45), dec(3, "k", 0.45)]
+    bet = street_rows(hand("b200c/kb300c", *args, decs))
+    behind = street_rows(hand("b200c/kk", *args, decs))
+    assert_rows_equal(bet, behind, "flop")
