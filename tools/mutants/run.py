@@ -48,6 +48,7 @@ TESTS = {
     "bench_coerced": (["{py}", "tools/test_bench_coerced.py"], {"PYTHONPATH": "chipzen"}, 600),
     "opponent": (["{py}", "chipzen/test_opponent.py"], {"PYTHONPATH": "chipzen"}, 600),
     "slumbot_exit": (["{py}", "tools/test_slumbot_exit.py"], {"PYTHONPATH": "chipzen"}, 300),
+    "slumbot_ci": (["{py}", "tools/test_slumbot_ci.py"], {"https_proxy": "http://127.0.0.1:9"}, 300),
     "slumbot_report": (["{py}", "tools/test_slumbot_report.py"], {}, 300),
     "slumbot_luck": (["{py}", "tools/test_slumbot_luck.py"], {}, 600),
     "slumbot_luck_eval": (["{py}", "tools/test_slumbot_luck_eval.py"], {}, 300),

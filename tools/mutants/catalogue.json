@@ -515,6 +515,28 @@
   "why_survives": ""
  },
  {
+  "id": "MS1",
+  "file": "tools/slumbot_ci.sh",
+  "find": "[ \"$src\" -eq 0 ] || { rc=$src; break; }",
+  "replace": "[ \"$src\" -eq 0 ] || { rc=$src; }",
+  "what": "a failed session no longer stops the sessions after it",
+  "expect": [
+   "slumbot_ci"
+  ],
+  "why_survives": ""
+ },
+ {
+  "id": "MS2",
+  "file": "tools/slumbot_ci.sh",
+  "find": "exit $((rc ? rc : rrc))",
+  "replace": "exit $rc",
+  "what": "a failed report no longer turns the run red",
+  "expect": [
+   "slumbot_ci"
+  ],
+  "why_survives": ""
+ },
+ {
   "id": "RL1",
   "file": "tools/range_lab.py",
   "find": "return {c: (1 - alpha) * v + alpha * mean for c, v in w2.items()}",
