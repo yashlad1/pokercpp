@@ -19,13 +19,52 @@ import statistics
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pokerkit import StandardHighHand
 from slumbot import STACK, replay
 
 DECK = [r + s for r in "23456789TJQKA" for s in "cdhs"]
 BOARD_AT = {0: 0, 1: 3, 2: 4}  # board cards visible when the money went in, by street
 MC_BOARDS, SEED = 20000, 190
 _cache = {}
+IDX = {c: (i // 4, i % 4) for i, c in enumerate(DECK)}  # (rank 0-12, suit 0-3)
+
+
+def _straight(mask):
+    """High rank (3 = the wheel) of the best straight in a 13-bit rank mask, or -1."""
+    for hi in range(12, 3, -1):
+        w = 31 << (hi - 4)
+        if mask & w == w:
+            return hi
+    return 3 if mask & 0x100F == 0x100F else -1
+
+
+def strength(cards):
+    """A comparable 7-card hold'em strength; the same order as pokerkit's StandardHighHand (checked once
+    against it on random deals). Faster because pokerkit tries all 21 five-card subsets per call."""
+    rc, sm, sn = [0] * 13, [0] * 4, [0] * 4
+    for r, s in cards:
+        rc[r] += 1
+        sm[s] |= 1 << r
+        sn[s] += 1
+    flush = next((m for m, n in zip(sm, sn) if n >= 5), 0)
+    if flush and (sf := _straight(flush)) >= 0:
+        return (8, sf)
+    g = sorted(((c, r) for r, c in enumerate(rc) if c), reverse=True)
+    if g[0][0] == 4:
+        return (7, g[0][1], max(r for c, r in g[1:]))
+    if g[0][0] == 3 and len(g) > 1 and g[1][0] >= 2:
+        return (6, g[0][1], g[1][1])
+    ranks = sorted((r for c, r in g), reverse=True)
+    if flush:
+        return (5, *[r for r in range(12, -1, -1) if flush >> r & 1][:5])
+    if (st := _straight(sum(1 << r for r in ranks))) >= 0:
+        return (4, st)
+    if g[0][0] == 3:
+        return (3, g[0][1], *[r for r in ranks if r != g[0][1]][:2])
+    if g[0][0] == 2 and g[1][0] == 2:
+        return (2, g[0][1], g[1][1], max(r for c, r in g[2:])) if len(g) > 2 else (2, g[0][1], g[1][1], -1)
+    if g[0][0] == 2:
+        return (1, g[0][1], *[r for r in ranks if r != g[0][1]][:3])
+    return (0, *ranks[:5])
 
 
 def equity(hero, villain, board):
@@ -39,11 +78,11 @@ def equity(hero, villain, board):
     else:  # ponytail: preflop only; 20,000 boards, SE about 0.003
         rng = random.Random(SEED)
         runs = (rng.sample(rest, k) for _ in range(MC_BOARDS))
+    h, v0, b0 = [IDX[c] for c in hero], [IDX[c] for c in villain], [IDX[c] for c in board]
     score = n = 0
     for run in runs:
-        b = "".join(board) + "".join(run)
-        a = StandardHighHand.from_game("".join(hero), b)
-        v = StandardHighHand.from_game("".join(villain), b)
+        b = b0 + [IDX[c] for c in run]
+        a, v = strength(h + b), strength(v0 + b)
         score += 1 if a > v else 0.5 if a == v else 0
         n += 1
     _cache[key] = score / n
