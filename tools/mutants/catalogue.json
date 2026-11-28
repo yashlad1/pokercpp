@@ -482,6 +482,39 @@
   "why_survives": ""
  },
  {
+  "id": "LK1",
+  "file": "tools/slumbot_luck.py",
+  "find": "else 0.5 if a == v else 0",
+  "replace": "else 0 if a == v else 0",
+  "what": "a tie counted as a loss in the equity",
+  "expect": [
+   "slumbot_luck"
+  ],
+  "why_survives": ""
+ },
+ {
+  "id": "LK2",
+  "file": "tools/slumbot_luck.py",
+  "find": "replay(\"/\".join(parts[:s]))[\"total\"]",
+  "replace": "replay(\"/\".join(parts[:s + 1]))[\"total\"]",
+  "what": "the street correction weights by the pot after the street's betting, not before the deal",
+  "expect": [
+   "slumbot_luck"
+  ],
+  "why_survives": ""
+ },
+ {
+  "id": "LK3",
+  "file": "tools/slumbot_luck.py",
+  "find": "return 3 if mask & 0x100F == 0x100F else -1",
+  "replace": "return -1",
+  "what": "the A-5 wheel is no longer a straight in the 7-card strength",
+  "expect": [
+   "slumbot_luck_eval"
+  ],
+  "why_survives": ""
+ },
+ {
   "id": "RL1",
   "file": "tools/range_lab.py",
   "find": "def update(w, action, s, raise_rate, fold_rate, alpha=0.05):",
