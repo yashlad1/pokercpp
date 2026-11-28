@@ -161,6 +161,7 @@ def rates(hands):
 
 
 def measure(hands, k=12.0, alpha=0.05, eps=0.05, prior_steep=12.0, bluff=0.0, postflop_only=False):
+    hands = [h for h in hands if h.get("bot_hole")]  # his cards not shown (null, [] or missing): no n, no rates
     R = rates(hands)
     acc = collections.defaultdict(lambda: [0, 0, 0, 0.0, 0, 0.0])  # n, hard, weighted, log, count-matched, hard log
     for h in hands:

@@ -557,5 +557,16 @@
    "range_lab"
   ],
   "why_survives": ""
+ },
+ {
+  "id": "RL3",
+  "file": "tools/range_lab.py",
+  "find": "hands = [h for h in hands if h.get(\"bot_hole\")]",
+  "replace": "hands = [h for h in hands if True]",
+  "what": "a hand without Slumbot's cards is no longer skipped",
+  "expect": [
+   "range_lab"
+  ],
+  "why_survives": ""
  }
 ]
