@@ -535,5 +535,16 @@
    "range_lab"
   ],
   "why_survives": ""
+ },
+ {
+  "id": "NL1",
+  "file": "tools/range_lab.py",
+  "find": "while idx < len(theirs) and theirs[idx][1] <= k:",
+  "replace": "while idx < len(theirs):",
+  "what": "every action of his on the street is applied before our first decision there (the lookahead leak)",
+  "expect": [
+   "range_lab"
+  ],
+  "why_survives": ""
  }
 ]

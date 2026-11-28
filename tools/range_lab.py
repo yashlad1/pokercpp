@@ -129,23 +129,27 @@ def log_score(w, shown):
 # ---- the log walk ----------------------------------------------------------------------
 
 def slumbot_actions(h):
-    """[(street, action)] for Slumbot, action in raise/bet/call/check/fold."""
+    """[(street, action, ours_before)] for Slumbot, action in raise/bet/call/check/fold; ours_before is how
+    many of our actions on that street came before it."""
     me = 1 - h["client_pos"]
     out = []
     for st, text in zip((0, 3, 4, 5), h["action"].split("/")):
         facing = st == 0
+        ours = 0
         for i, m in enumerate(re.findall(r"b\d+|[ckf]", text)):
             who = ((1 if st == 0 else 0) + i) % 2
             a = {"k": "check", "c": "call", "f": "fold"}.get(m) or ("raise" if facing else "bet")
             if who == me:
-                out.append((st, a))
+                out.append((st, a, ours))
+            else:
+                ours += 1
             facing = m[0] == "b"
     return out
 
 
 def rates(hands):
     """His pooled rates over the logs: (raise, fold) when facing a bet, bet share when not."""
-    n = collections.Counter(a for h in hands for _, a in slumbot_actions(h))
+    n = collections.Counter(a for h in hands for _, a, _ in slumbot_actions(h))
     fc = n["raise"] + n["call"] + n["fold"] or 1
     nf = n["bet"] + n["check"] or 1
     cl = lambda x: min(0.95, max(0.02, x))
@@ -168,12 +172,17 @@ def measure(hands):
                 break
             dead = set(h["hole"]) | set(board)
             w = prior_weights(dead) if w is None else {c: v for c, v in w.items() if not set((c[:2], c[2:])) & dead}
-            mine = [a for s_, a in acts if s_ == st]
-            if mine:
-                s = strength_pct(board, dead)
-                for a in mine:
-                    w = update(w, a, s, *R["open" if a in ("bet", "check") else "face"])
-            for d in by_st[st]:
+            theirs = [(a, j) for s_, a, j in acts if s_ == st]
+            s = strength_pct(board, dead) if theirs else None
+            idx = 0
+
+            def apply_next(w):
+                a = theirs[idx][0]
+                return update(w, a, s, *R["open" if a in ("bet", "check") else "face"])
+
+            for k, d in enumerate(by_st[st]):
+                while idx < len(theirs) and theirs[idx][1] <= k:  # only his actions before our k-th one
+                    w, idx = apply_next(w), idx + 1
                 row = acc[st]
                 row[0] += 1
                 hs = hard_range(d["range"], dead)
@@ -182,6 +191,8 @@ def measure(hands):
                 row[5] += log_score_hard(shown, hs, math.comb(52 - len(dead), 2))
                 row[2] += in_top_mass(w, shown, d["range"])
                 row[3] += log_score(w, shown)
+            while idx < len(theirs):  # the rest of his street, for the streets after it
+                w, idx = apply_next(w), idx + 1
     return {STREETS[st]: {"n": r[0], "covered_hard_pct": 100 * r[1] / r[0],
                           "covered_weighted_pct": 100 * r[2] / r[0], "mean_log_score": r[3] / r[0],
                           "covered_weighted_count_pct": 100 * r[4] / r[0], "mean_log_score_hard": r[5] / r[0]}
