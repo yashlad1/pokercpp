@@ -420,3 +420,122 @@ def test_flop_check_ignores_his_later_bet():
     bet = street_rows(hand("b200c/kb300c", *args, decs))
     behind = street_rows(hand("b200c/kk", *args, decs))
     assert_rows_equal(bet, behind, "flop")
+
+
+# ---- polarised bets and the sweep's knobs (#37, tune37.py) ---------------------------------
+# Names FIXED HERE (the sweep driver's: k, alpha, eps, kp -> prior_steep, b -> bluff):
+#   p_action(action, s, raise_cut, fold_cut, k=12.0, eps=0.05, bluff=0.0)
+#       bluff=0 is exactly the old curve. With r = 1 - raise_cut and b = bluff > 0, bet/raise use
+#       up = min(1, sig(k*(s - (1 - r*(1-b)))) + sig(k*(r*b - s))): a value region above
+#       1 - r(1-b) and a bluff region below r*b. fold/call/check are built from this `up`.
+#   update(w, action, s, raise_rate, fold_rate, alpha=0.05, k=12.0, eps=0.05, bluff=0.0)
+#   prior_weights(dead=(), steep=12.0)   -> 0.05 + 0.9*sig(steep*(s - 0.5))
+#   measure(hands, k=12.0, alpha=0.05, eps=0.05, prior_steep=12.0, bluff=0.0, postflop_only=False)
+#   CLI: --k --alpha --eps --prior-steep --bluff (defaults as above) and --postflop-only: preflop
+#       rows score the hard range only (weighted pct = hard pct, mean_log_score = mean_log_score_hard)
+#       and weights start from the prior at the flop.
+import gzip
+import time
+
+GRID = [i / 20 for i in range(21)]
+ACTS = ("raise", "bet", "call", "fold", "check")
+
+
+def test_bluff_zero_is_todays_p_action_exactly():
+    rl = lab()
+    for a in ACTS:
+        for s in GRID:
+            for rc, fc in ((0.65, 0.3), (0.9, 0.05)):
+                old = rl.p_action(a, s, rc, fc)
+                assert rl.p_action(a, s, rc, fc, bluff=0.0) == old
+                assert rl.p_action(a, s, rc, fc, 12.0, 0.05, 0.0) == old
+
+
+def test_polarised_bet_is_u_shaped_and_bounded():
+    rl = lab()
+    for a in ("bet", "raise"):
+        lo, mid, hi = (rl.p_action(a, s, 0.65, 0.3, bluff=0.33) for s in (0.02, 0.5, 0.98))
+        assert lo > mid and hi > mid
+    for a in ACTS:
+        for s in GRID:
+            p = rl.p_action(a, s, 0.65, 0.3, bluff=0.33)
+            assert 0.05 - 1e-12 <= p <= 1.0 + 1e-12, (a, s, p)
+
+
+def test_bluff_mass_share_matches_requested():
+    # k large so the sigmoids are near-steps: low region ~ [0, r*b], value ~ [1-r(1-b), 1].
+    # Mass above eps: share_low = r*b / r = b. Tolerance 0.02 (edge smoothing ~ 1/k).
+    rl = lab()
+    eps, r, k, n = 0.05, 0.4, 400.0, 4000
+    for b in (0.2, 0.33, 0.5):
+        ss = [(i + 0.5) / n for i in range(n)]
+        ps = [(rl.p_action("bet", s, 1 - r, 0.3, k=k, eps=eps, bluff=b) - eps) / (1 - 2 * eps) for s in ss]
+        low = sum(p for s, p in zip(ss, ps) if s < 0.5) / n
+        tot = sum(ps) / n
+        assert abs(tot - r) < 0.02, (b, tot)
+        assert abs(low / tot - b) < 0.02, (b, low / tot)
+
+
+def test_polarised_river_bet_keeps_weight_on_a_weak_hand():
+    rl = lab()
+    dead = set(BOARD) | OURS
+    s = rl.strength_pct(BOARD, dead)
+    weak = min(s, key=s.get)  # the very weakest combo on this board
+    prior = rl.prior_weights(dead)
+    ratio = {}
+    for b in (0.0, 0.33):
+        w = rl.update(dict(prior), "bet", s, 0.35, 0.3, bluff=b)
+        ratio[b] = (w[weak] / sum(w.values())) / (prior[weak] / sum(prior.values()))  # share vs prior
+    assert ratio[0.33] > 2 * ratio[0.0]
+    assert ratio[0.33] > 1.0, "after a bet the bluff-region hand holds more share than before it"
+    assert ratio[0.0] < 1.0
+
+
+def run_flags(d, flags, name="o.json", logs=None):
+    if logs is None:
+        logs = [pathlib.Path(d) / "s.jsonl"]
+        logs[0].write_text("".join(json.dumps(h) + "\n" for h in HANDS))
+    out = pathlib.Path(d) / name
+    r = subprocess.run([sys.executable, str(TOOL), *map(str, logs), "--out", str(out), *flags],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    return r.stdout, json.loads(out.read_text())["streets"]
+
+
+def test_cli_flags_change_output_and_defaults_reproduce():
+    with tempfile.TemporaryDirectory() as d:
+        base = run_flags(d, [], "base.json")
+        explicit = run_flags(d, ["--k", "12", "--alpha", "0.05", "--eps", "0.05",
+                                 "--prior-steep", "12", "--bluff", "0"], "e.json")
+        assert explicit == base
+        for flag, val in (("--k", "4"), ("--alpha", "0.3"), ("--eps", "0.15"),
+                          ("--prior-steep", "4"), ("--bluff", "0.33")):
+            assert run_flags(d, [flag, val], "x.json")[1] != base[1], flag
+
+
+def test_cli_postflop_only_scores_preflop_with_the_hard_range():
+    with tempfile.TemporaryDirectory() as d:
+        base = run_flags(d, [], "base.json")[1]
+        pf = run_flags(d, ["--postflop-only"], "pf.json")[1]
+    row = pf["preflop"]
+    assert abs(row["mean_log_score"] - row["mean_log_score_hard"]) < 1e-9
+    assert abs(row["covered_weighted_pct"] - row["covered_hard_pct"]) < 1e-9
+    assert abs(row["covered_weighted_count_pct"] - row["covered_hard_pct"]) < 1e-9
+    assert row["mean_log_score_hard"] == base["preflop"]["mean_log_score_hard"]
+    assert pf["flop"]["mean_log_score"] != base["flop"]["mean_log_score"], "flop starts from the prior"
+
+
+def test_reproduce_config_a_river_log_score_positive():
+    night = HERE.parent / "results" / "slumbot-logs" / "2026-11-27-night"
+    with tempfile.TemporaryDirectory() as d:
+        logs = []
+        for n in (11, 12):
+            p = pathlib.Path(d) / f"session-{n}.jsonl"
+            p.write_bytes(gzip.decompress((night / f"session-{n}.jsonl.gz").read_bytes()))
+            logs.append(p)
+        t0 = time.time()
+        _, st = run_flags(d, ["--k", "8", "--alpha", "0.3", "--eps", "0.15", "--prior-steep", "4",
+                              "--bluff", "0.33", "--postflop-only"], "a.json", logs)
+        print("config A runtime s:", round(time.time() - t0, 1))
+    assert st["river"]["n"] > 100
+    assert st["river"]["mean_log_score"] > 0
