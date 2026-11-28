@@ -351,3 +351,24 @@ if __name__ == "__main__":
             print(name)
             fn()
     print("ok")
+
+
+def test_unknown_cards_null_empty_or_missing_do_not_crash():
+    # the logger writes bot_hole as null; [] and a missing key mean the same
+    for label, bot in (("null", None), ("empty", []), ("missing", "drop")):
+        x = hand(-2200, [dec(5, 2000, 1000, "c", 0.5)], ["8c", "7c"], [],
+                 ["Ac", "Kd", "4s", "3h", "2d"])
+        if bot == "drop":
+            del x["bot_hole"]
+        else:
+            x["bot_hole"] = bot
+        with tempfile.TemporaryDirectory() as d:
+            # FOLDED is line 1 and BLUFF line 3, with the unknown hand between them
+            run(pathlib.Path(d) / "out", write_log(d, "lost", [FOLDED, x, BLUFF]))
+            rows = {b["hand"]: b for b in load(pathlib.Path(d) / "out", "lost.why.json")["big_losses"]}
+            run(pathlib.Path(d) / "ref", write_log(d, "ref", [FOLDED, BLUFF]))
+            ref = {b["hand"]: b for b in load(pathlib.Path(d) / "ref", "ref.why.json")["big_losses"]}
+        assert rows[2]["cause"] == "unknown (cards not shown)", label
+        assert rows[2]["chips"] == -2200, label
+        assert (rows[1]["cause"], rows[1]["chips"]) == (ref[1]["cause"], ref[1]["chips"]), label
+        assert (rows[3]["cause"], rows[3]["chips"]) == (ref[2]["cause"], ref[2]["chips"]), label
