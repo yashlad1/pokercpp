@@ -28,7 +28,9 @@ with open(os.environ["STUB_CALLS"], "a") as f:
     f.write(json.dumps(vars(a)) + "\\n")
 n = int(os.environ.get("STUB_N", "4"))
 with open(a.log, "w") as f:
-    for i in range(n):
+    if os.environ.get("STUB_BAD_LOG"):
+        f.write("not json\\n")
+    for i in range(0 if os.environ.get("STUB_BAD_LOG") else n):
         w = 100 if i % 2 == 0 else -100
         f.write(json.dumps({"action": "b200c/kk/kk/kk", "client_pos": i % 2,
             "hole": ["9c", "5c"], "bot_hole": ["Jc", "Tc"], "board": ["7c", "6h", "5s", "Qh", "9d"],
@@ -42,7 +44,7 @@ sys.exit(1 if fail and a.seed % 100 == int(fail) else 0)
 
 
 class SlumbotCi(unittest.TestCase):
-    def run_ci(self, sessions=None, fail=None):
+    def run_ci(self, sessions=None, fail=None, bad_log=False):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         t = pathlib.Path(tmp.name)
@@ -51,6 +53,8 @@ class SlumbotCi(unittest.TestCase):
         env = dict(os.environ, PY=sys.executable, https_proxy=PROXY, HTTPS_PROXY=PROXY,
                    SLUMBOT_SESSION_CMD=f"{sys.executable} {t / 'stub.py'}",
                    STUB_CALLS=str(t / "calls.jsonl"), STUB_N=str(N))
+        if bad_log:
+            env["STUB_BAD_LOG"] = "1"
         if fail:
             env["STUB_FAIL_SESSION"] = str(fail)
         cmd = ["bash", str(SCRIPT), str(out), "10", "50", str(SEED)] + ([str(sessions)] if sessions else [])
@@ -91,6 +95,11 @@ class SlumbotCi(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn(f"hands {3 * N},", (out / "report.txt").read_text())
         self.assertIn(f"hands {N},", (out / "report-02.txt").read_text())
+
+    def test_e_failed_report_makes_the_run_red(self):
+        r, out, calls = self.run_ci(1, bad_log=True)  # the session exits 0, its log is unparseable
+        self.assertEqual([c["seed"] for c in calls], [SEED * 100 + 1])
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 if __name__ == "__main__":
