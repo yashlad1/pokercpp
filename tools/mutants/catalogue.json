@@ -517,9 +517,9 @@
  {
   "id": "RL1",
   "file": "tools/range_lab.py",
-  "find": "def update(w, action, s, raise_rate, fold_rate, alpha=0.05):",
-  "replace": "def update(w, action, s, raise_rate, fold_rate, alpha=0.0):",
-  "what": "the weight floor is removed (alpha forced to 0)",
+  "find": "return {c: (1 - alpha) * v + alpha * mean for c, v in w2.items()}",
+  "replace": "return {c: v for c, v in w2.items()}",
+  "what": "the weight floor is removed (no blend with the mean after an update)",
   "expect": [
    "range_lab"
   ],
@@ -539,7 +539,7 @@
  {
   "id": "NL1",
   "file": "tools/range_lab.py",
-  "find": "while idx < len(theirs) and theirs[idx][1] <= k:",
+  "find": "while idx < len(theirs) and theirs[idx][1] <= n_dec:",
   "replace": "while idx < len(theirs):",
   "what": "every action of his on the street is applied before our first decision there (the lookahead leak)",
   "expect": [

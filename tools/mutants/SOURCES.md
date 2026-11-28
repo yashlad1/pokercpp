@@ -75,7 +75,7 @@ expect lists only deterministic killers; flaky killers are noted, not expected
 - LK2 / slumbot_luck: PREDICTED. test_river_showdown_no_all_in_several_streets: the corrections weight by the pot at the deal (400, 1000, 2200), so the pot after the street's betting gives a different street_chips
 - LK3 / slumbot_luck_eval: PREDICTED. a wheel (A2345) must rank as a five-high straight and agree with pokerkit (applied by hand: 3 of 16 eval tests fail, the 19 luck tests still pass)
 - G2 / play_match: PREDICTED. test_trap_empty_log_skips_import (the trap imports with an empty log)
-- RL1 / range_lab: PREDICTED. test_update_never_zeroes_a_weight_and_keeps_the_floor (with alpha 0 the weights of weak combos fall below 5% of the mean)
+- RL1 / range_lab: PREDICTED. test_update_never_zeroes_a_weight_and_keeps_the_floor (with the blend with the mean removed the weights of weak combos fall below 5% of the mean)
 - RL2 / range_lab: PREDICTED. test_in_top_count_with_tie_at_cutoff (k=2 cuts the b/c tie: ascending keeps b, descending would keep c)
 - NL1 / range_lab: PREDICTED. test_river_decision_ignores_slumbots_response_to_our_bet and test_flop_check_ignores_his_later_bet (a fold or call after our river bet, or his bet after our flop check, must not change the score)
 - PB1 / range_lab: PREDICTED. test_polarised_bet_is_u_shaped_and_bounded, test_bluff_mass_share_matches_requested and test_polarised_river_bet_keeps_weight_on_a_weak_hand (with bluff forced to 0 the bet curve is monotone)
