@@ -12,6 +12,9 @@ on:
       sims:
         description: Monte Carlo simulations per decision
         default: '5000'
+      sessions:
+        description: Sessions to play one after another (the scheduled runs play 1)
+        default: '1'
 
 permissions:
   contents: read
@@ -24,7 +27,7 @@ jobs:
   slumbot:
     name: Slumbot session
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
 
@@ -38,11 +41,12 @@ jobs:
         run: pip install chipzen-bot==0.7.1 pybind11 pokerkit==0.7.8 pytest
 
       - name: Play the session
-        run: tools/slumbot_ci.sh out "$HANDS" "$SIMS" "$SEED"
+        run: tools/slumbot_ci.sh out "$HANDS" "$SIMS" "$SEED" "$SESSIONS"
         env:
           PY: python
           HANDS: ${{ inputs.hands || '1000' }}
           SIMS: ${{ inputs.sims || '5000' }}
+          SESSIONS: ${{ inputs.sessions || '1' }}
           SEED: ${{ github.run_number }}
 
       - name: Summary
@@ -50,8 +54,11 @@ jobs:
         run: |
           {
             echo '```'
-            grep -h '^hands played' out/run.txt || true
-            grep -h '^rejected actions' out/run.txt || true
+            for f in out/report-*.txt; do
+              echo "$(basename "$f" .txt): $(grep -h '^hands' "$f" | head -n 1) $(grep -h '^bb/100' "$f" | head -n 1 | cut -d' ' -f1-2)"
+            done
+            grep -h '^rejected actions' out/run-*.txt || true
+            echo 'combined:'
             head -n 12 out/report.txt || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
