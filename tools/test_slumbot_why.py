@@ -345,14 +345,6 @@ def test_prints_table():
         assert "lost" in r.stdout and "loss" in r.stdout
 
 
-if __name__ == "__main__":
-    for name, fn in sorted(globals().items()):
-        if name.startswith("test_"):
-            print(name)
-            fn()
-    print("ok")
-
-
 def test_unknown_cards_null_empty_or_missing_do_not_crash():
     # the logger writes bot_hole as null; [] and a missing key mean the same
     for label, bot in (("null", None), ("empty", []), ("missing", "drop")):
@@ -393,3 +385,11 @@ def test_unknown_cards_final_fold_is_unknown_not_a_crash():
         assert rows[2]["chips"] == -2200, label
         assert (rows[1]["cause"], rows[1]["chips"]) == (ref[1]["cause"], ref[1]["chips"]), label
         assert (rows[3]["cause"], rows[3]["chips"]) == (ref[2]["cause"], ref[2]["chips"]), label
+
+
+if __name__ == "__main__":
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_"):
+            print(name)
+            fn()
+    print("ok")
