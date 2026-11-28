@@ -62,9 +62,9 @@ def _sig(x):
     return 1 / (1 + math.exp(-x))
 
 
-def prior_weights(dead=()):
+def prior_weights(dead=(), steep=12.0):
     s = strength_pct([], dead)
-    return {c: 0.05 + 0.9 * _sig(12 * (v - 0.5)) for c, v in s.items()}
+    return {c: 0.05 + 0.9 * _sig(steep * (v - 0.5)) for c, v in s.items()}
 
 
 def strength_pct(board, dead=()):
@@ -84,16 +84,20 @@ def strength_pct(board, dead=()):
     return out
 
 
-def p_action(action, s, raise_cut, fold_cut, k=12.0, eps=0.05):
-    up = _sig(k * (s - raise_cut))
+def p_action(action, s, raise_cut, fold_cut, k=12.0, eps=0.05, bluff=0.0):
+    r = 1 - raise_cut
+    if bluff > 0:  # polarised: value above 1 - r(1-b), bluffs below r*b; bluff 0 is the old curve
+        up = min(1.0, _sig(k * (s - (1 - r * (1 - bluff)))) + _sig(k * (r * bluff - s)))
+    else:
+        up = _sig(k * (s - raise_cut))
     down = _sig(k * (fold_cut - s))
     fold = down * (1 - up)
     p = {"raise": up, "fold": fold, "call": max(0.0, 1 - up - fold), "bet": up, "check": 1 - up}
     return eps + (1 - 2 * eps) * p[action]
 
 
-def update(w, action, s, raise_rate, fold_rate, alpha=0.05):
-    w2 = {c: v * p_action(action, s[c], 1 - raise_rate, fold_rate) for c, v in w.items()}
+def update(w, action, s, raise_rate, fold_rate, alpha=0.05, k=12.0, eps=0.05, bluff=0.0):
+    w2 = {c: v * p_action(action, s[c], 1 - raise_rate, fold_rate, k, eps, bluff) for c, v in w.items()}
     mean = sum(w2.values()) / len(w2)
     return {c: (1 - alpha) * v + alpha * mean for c, v in w2.items()}
 
@@ -156,7 +160,7 @@ def rates(hands):
     return {"face": (cl(n["raise"] / fc), cl(n["fold"] / fc)), "open": (cl(n["bet"] / nf), 0.0)}
 
 
-def measure(hands):
+def measure(hands, k=12.0, alpha=0.05, eps=0.05, prior_steep=12.0, bluff=0.0, postflop_only=False):
     R = rates(hands)
     acc = collections.defaultdict(lambda: [0, 0, 0, 0.0, 0, 0.0])  # n, hard, weighted, log, count-matched, hard log
     for h in hands:
@@ -171,17 +175,29 @@ def measure(hands):
             if st and len(board) < NBOARD[st]:
                 break
             dead = set(h["hole"]) | set(board)
-            w = prior_weights(dead) if w is None else {c: v for c, v in w.items() if not set((c[:2], c[2:])) & dead}
+            if st == 0 and postflop_only:  # preflop is scored with the hard range only
+                for d in by_st[0]:
+                    hs = hard_range(d["range"], dead)
+                    row = acc[0]
+                    lg = log_score_hard(shown, hs, math.comb(52 - len(dead), 2))
+                    row[0] += 1
+                    row[1] += shown in hs
+                    row[2] += shown in hs
+                    row[3] += lg
+                    row[4] += shown in hs
+                    row[5] += lg
+                continue
+            w = prior_weights(dead, prior_steep) if w is None else {c: v for c, v in w.items() if not set((c[:2], c[2:])) & dead}
             theirs = [(a, j) for s_, a, j in acts if s_ == st]
             s = strength_pct(board, dead) if theirs else None
             idx = 0
 
             def apply_next(w):
                 a = theirs[idx][0]
-                return update(w, a, s, *R["open" if a in ("bet", "check") else "face"])
+                return update(w, a, s, *R["open" if a in ("bet", "check") else "face"], alpha, k, eps, bluff)
 
-            for k, d in enumerate(by_st[st]):
-                while idx < len(theirs) and theirs[idx][1] <= k:  # only his actions before our k-th one
+            for n_dec, d in enumerate(by_st[st]):
+                while idx < len(theirs) and theirs[idx][1] <= n_dec:  # only his actions before our k-th one
                     w, idx = apply_next(w), idx + 1
                 row = acc[st]
                 row[0] += 1
@@ -203,9 +219,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("logs", nargs="+")
     ap.add_argument("--out")
+    for flag, default in (("k", 12.0), ("alpha", 0.05), ("eps", 0.05), ("prior-steep", 12.0), ("bluff", 0.0)):
+        ap.add_argument("--" + flag, type=float, default=default)
+    ap.add_argument("--postflop-only", action="store_true", help="score preflop with the hard range only")
     a = ap.parse_args()
     hands = [json.loads(line) for p in a.logs for line in open(p) if line.strip()]
-    streets = measure(hands)
+    streets = measure(hands, a.k, a.alpha, a.eps, a.prior_steep, a.bluff, a.postflop_only)
     print(f"{'street':8}{'n':>6}{'hard %':>9}{'wtd mass %':>12}{'wtd count %':>13}{'wtd log':>9}{'hard log':>10}")
     for name, r in streets.items():
         print(f"{name:8}{r['n']:>6}{r['covered_hard_pct']:>9.1f}{r['covered_weighted_pct']:>12.1f}"

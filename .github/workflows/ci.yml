@@ -165,3 +165,6 @@ jobs:
 
       - name: Test the range lab
         run: python -m pytest tools/test_range_lab.py -q
+
+      - name: Test the range lab config-A reproduction
+        run: python -m pytest tools/test_range_lab_repro.py -q

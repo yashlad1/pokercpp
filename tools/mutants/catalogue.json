@@ -546,5 +546,16 @@
    "range_lab"
   ],
   "why_survives": ""
+ },
+ {
+  "id": "PB1",
+  "file": "tools/range_lab.py",
+  "find": "    if bluff > 0:  # polarised",
+  "replace": "    if bluff > 9:  # polarised",
+  "what": "the polarised bet curve is never used (bluff forced to 0)",
+  "expect": [
+   "range_lab"
+  ],
+  "why_survives": ""
  }
 ]
