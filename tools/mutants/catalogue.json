@@ -524,5 +524,16 @@
    "slumbot_ci"
   ],
   "why_survives": ""
+ },
+ {
+  "id": "MS2",
+  "file": "tools/slumbot_ci.sh",
+  "find": "exit $((rc ? rc : rrc))",
+  "replace": "exit $rc",
+  "what": "a failed report no longer turns the run red",
+  "expect": [
+   "slumbot_ci"
+  ],
+  "why_survives": ""
  }
 ]

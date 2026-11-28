@@ -55,6 +55,7 @@ jobs:
           {
             echo '```'
             for f in out/report-*.txt; do
+              [ -e "$f" ] || continue
               echo "$(basename "$f" .txt): $(grep -h '^hands' "$f" | head -n 1) $(grep -h '^bb/100' "$f" | head -n 1 | cut -d' ' -f1-2)"
             done
             grep -h '^rejected actions' out/run-*.txt || true

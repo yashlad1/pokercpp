@@ -22,7 +22,7 @@ P
 # the session's exit code decides the run; the reports are written either way.
 # SLUMBOT_SESSION_CMD replaces the session command in tests; it is split into words on purpose.
 set +e
-rc=0 logs=()
+rc=0 rrc=0 logs=()  # rc: the first failed session; rrc: a failed report
 for ((i = 1; i <= SESSIONS; i++)); do
   n=$(printf %02d "$i")
   ${SLUMBOT_SESSION_CMD:-"$PY" tools/slumbot.py} --hero bot --hands "$HANDS" --sims "$SIMS" \
@@ -30,9 +30,9 @@ for ((i = 1; i <= SESSIONS; i++)); do
   src=${PIPESTATUS[0]}
   if [ -e "$OUT/session-$n.jsonl" ]; then
     logs+=("$OUT/session-$n.jsonl")
-    "$PY" tools/slumbot_report.py "$OUT/session-$n.jsonl" > "$OUT/report-$n.txt"
+    "$PY" tools/slumbot_report.py "$OUT/session-$n.jsonl" > "$OUT/report-$n.txt" || rrc=$?
   fi
   [ "$src" -eq 0 ] || { rc=$src; break; }  # no further sessions after a failure
 done
-[ ${#logs[@]} -eq 0 ] || "$PY" tools/slumbot_report.py "${logs[@]}" > "$OUT/report.txt"
-exit $rc
+[ ${#logs[@]} -eq 0 ] || "$PY" tools/slumbot_report.py "${logs[@]}" > "$OUT/report.txt" || rrc=$?
+exit $((rc ? rc : rrc))  # a failed session wins; a failed report still turns the run red
