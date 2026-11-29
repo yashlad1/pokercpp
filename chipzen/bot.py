@@ -307,9 +307,9 @@ class PokerCppBot(Bot):
             "stack=%s seat=%s dealer=%s opp=%s hist=%s hole=%s board=%s legal=%s "
             "range=%s equity=%s realized=%s required=%s -> %s%s",
             state.hand_number, state.phase, state.pot, state.to_call,
-            bb, getattr(state, "min_raise", None), getattr(state, "max_raise", None),
-            getattr(state, "your_stack", None), getattr(state, "your_seat", None),
-            getattr(state, "dealer_seat", None), getattr(state, "opponent_stacks", None),
+            bb, state.min_raise, state.max_raise,
+            state.your_stack, state.your_seat,
+            state.dealer_seat, getattr(state, "opponent_stacks", None),
             _hist(state),
             "".join(str(c) for c in (state.hole_cards or ())) or "NONE",
             "".join(str(c) for c in (state.board or ())) or "-",
