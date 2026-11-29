@@ -154,6 +154,22 @@ jobs:
       - name: Test the Slumbot report
         run: python tools/test_slumbot_report.py
 
+      - name: Test the Slumbot CI script
+        run: python tools/test_slumbot_ci.py
+
+      - name: Check the mutant catalogue
+        run: python tools/mutants/run.py --check-catalogue
+        env:
+          PY: python
+
+      - name: Test the catalogue check
+        run: python tools/test_check_catalogue.py
+
+      - name: Test that the mutant runner gives the same result at any --jobs
+        run: python tools/test_mutant_jobs.py
+        env:
+          PY: python
+
       - name: Test the Slumbot luck adjustment
         run: python tools/test_slumbot_luck.py
 
@@ -165,3 +181,9 @@ jobs:
 
       - name: Test the Slumbot why tool
         run: python tools/test_slumbot_why.py
+
+      - name: Test the range lab
+        run: python -m pytest tools/test_range_lab.py -q
+
+      - name: Test the range lab config-A reproduction
+        run: python -m pytest tools/test_range_lab_repro.py -q

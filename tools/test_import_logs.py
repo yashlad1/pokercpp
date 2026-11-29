@@ -18,28 +18,30 @@ EXPECT_NAME = "2026-11-26_123456-{}.log"
 SUB = "run-" + "external"  # built by concatenation: the real guard matches this text
 
 
-def run_external_running():
-    return subprocess.run(["pgrep", "-f", "chipzen-sdk " + SUB], capture_output=True).returncode == 0
+# Every tool run sees a stub pgrep first on PATH, never the real process list,
+# so parallel copies of this suite can't see each other's sessions.
+_STUB = tempfile.mkdtemp(prefix="stub-pgrep-")
+ARGS_FILE = pathlib.Path(_STUB) / "args"
+STUB_PGREP = pathlib.Path(_STUB) / "pgrep"
+
+
+def stub_pgrep(code):
+    STUB_PGREP.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{ARGS_FILE}"\nexit {code}\n')
+    STUB_PGREP.chmod(0o755)
+
+
+stub_pgrep(1)  # default: no live session
 
 
 def tool(out, *args):
     r = subprocess.run([sys.executable, str(TOOL), "--out", str(out), *args],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True,
+                       env=dict(os.environ, PATH=f"{_STUB}:{os.environ['PATH']}"))
     return r.returncode, r.stdout + r.stderr
 
 
 def written(out):
     return sorted(p.name for p in pathlib.Path(out).glob("*")) if pathlib.Path(out).exists() else []
-
-
-class Dummy:
-    def __enter__(self):
-        self.p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "chipzen-sdk", SUB])
-        return self
-
-    def __exit__(self, *a):
-        self.p.kill()
-        self.p.wait()
 
 
 def setup(d, **logs):
@@ -62,9 +64,6 @@ def test_skip_without_flag():
 
 
 def test_import_interrupted():
-    if run_external_running():
-        print("  (skipped: a real " + SUB + " process is running)")
-        return
     with tempfile.TemporaryDirectory() as d:
         out, (log,) = setup(d, a=BODY)
         rc, txt = tool(out, "--interrupted", log)
@@ -94,9 +93,11 @@ def test_reimport():
 
 
 def test_mix_refused_whole_call():
-    with tempfile.TemporaryDirectory() as d, Dummy():
+    stub_pgrep(0)
+    with tempfile.TemporaryDirectory() as d:
         out, paths = setup(d, done=ENDED, cut=BODY)
         rc, txt = tool(out, "--interrupted", *paths)
+        stub_pgrep(1)
         assert rc != 0, txt
         assert "refusing:" in txt, txt
         assert written(out) == []
@@ -149,54 +150,30 @@ def test_normal_log_name_unchanged():
         assert written(out) == ["2026-11-26_215025-a.log"], written(out)
 
 
-class SleepProc:
-    """A short-lived dummy whose command line holds the given words."""
-
-    def __init__(self, *words):
-        self.words = words
-
-    def __enter__(self):
-        self.p = subprocess.Popen(["sh", "-c", "sleep 60; true", *self.words])
-        time.sleep(0.3)
-        return self
-
-    def __exit__(self, *a):
-        self.p.kill()
-        self.p.wait()
-
-
-def test_bare_subcommand_text_does_not_block():
-    if run_external_running():
-        print("  (skipped: a real " + SUB + " process is running)")
-        return
-    with tempfile.TemporaryDirectory() as d, SleepProc(SUB):
-        out, (log,) = setup(d, a=BODY)
-        rc, txt = tool(out, "--interrupted", log)
-        assert rc == 0, txt
-        assert written(out) == [EXPECT_NAME.format("a")], written(out)
-
-
-def test_sdk_command_line_blocks():
-    with tempfile.TemporaryDirectory() as d, SleepProc("/x/bin/chipzen-sdk", SUB, "bot.py"):
-        out, (log,) = setup(d, a=BODY)
-        rc, txt = tool(out, "--interrupted", log)
-        assert rc != 0, txt
-        assert any(l.startswith("refusing:") for l in txt.splitlines()), txt
-        assert written(out) == []
+def test_live_session_blocks_and_pattern():
+    stub_pgrep(0)
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            out, (log,) = setup(d, a=BODY)
+            rc, txt = tool(out, "--interrupted", log)
+    finally:
+        stub_pgrep(1)
+    assert rc != 0, txt
+    assert any(l.startswith("refusing:") for l in txt.splitlines()), txt
+    assert written(out) == []
+    assert ARGS_FILE.read_text().split("\n")[:-1] == ["-f", "chipzen-sdk " + SUB], ARGS_FILE.read_text()
 
 
 def test_pgrep_error_fails_closed():
-    with tempfile.TemporaryDirectory() as d:
-        bindir = pathlib.Path(d) / "bin"
-        bindir.mkdir()
-        (bindir / "pgrep").write_text("#!/bin/sh\nexit 2\n")
-        (bindir / "pgrep").chmod(0o755)
-        out, (log,) = setup(d, a=BODY)
-        r = subprocess.run([sys.executable, str(TOOL), "--out", str(out), "--interrupted", log],
-                           capture_output=True, text=True,
-                           env=dict(os.environ, PATH=f"{bindir}:{os.environ['PATH']}"))
-        assert r.returncode != 0, r.stdout + r.stderr
-        assert written(out) == []
+    stub_pgrep(2)
+    try:
+        with tempfile.TemporaryDirectory() as d:
+            out, (log,) = setup(d, a=BODY)
+            rc, txt = tool(out, "--interrupted", log)
+    finally:
+        stub_pgrep(1)
+    assert rc != 0, txt
+    assert written(out) == []
 
 
 if __name__ == "__main__":
