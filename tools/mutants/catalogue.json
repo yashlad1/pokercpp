@@ -537,6 +537,61 @@
   "why_survives": ""
  },
  {
+  "id": "RL1",
+  "file": "tools/range_lab.py",
+  "find": "return {c: (1 - alpha) * v + alpha * mean for c, v in w2.items()}",
+  "replace": "return {c: v for c, v in w2.items()}",
+  "what": "the weight floor is removed (no blend with the mean after an update)",
+  "expect": [
+   "range_lab"
+  ],
+  "why_survives": ""
+ },
+ {
+  "id": "RL2",
+  "file": "tools/range_lab.py",
+  "find": "sorted(w, key=lambda c: (-w[c], c))[:k]",
+  "replace": "sorted(sorted(w, reverse=True), key=w.get, reverse=True)[:k]",
+  "what": "ties at the count cutoff broken by descending combo key",
+  "expect": [
+   "range_lab"
+  ],
+  "why_survives": ""
+ },
+ {
+  "id": "NL1",
+  "file": "tools/range_lab.py",
+  "find": "while idx < len(theirs) and theirs[idx][1] <= n_dec:",
+  "replace": "while idx < len(theirs):",
+  "what": "every action of his on the street is applied before our first decision there (the lookahead leak)",
+  "expect": [
+   "range_lab"
+  ],
+  "why_survives": ""
+ },
+ {
+  "id": "PB1",
+  "file": "tools/range_lab.py",
+  "find": "    if bluff > 0:  # polarised",
+  "replace": "    if bluff > 9:  # polarised",
+  "what": "the polarised bet curve is never used (bluff forced to 0)",
+  "expect": [
+   "range_lab"
+  ],
+  "why_survives": ""
+ },
+ {
+  "id": "RL3",
+  "file": "tools/range_lab.py",
+  "find": "hands = [h for h in hands if h.get(\"bot_hole\")]",
+  "replace": "hands = [h for h in hands if True]",
+  "what": "a hand without Slumbot's cards is no longer skipped",
+  "expect": [
+   "range_lab"
+  ],
+  "why_survives": ""
+ },
+ {
   "id": "CC1",
   "file": "tools/mutants/run.py",
   "find": "        if n != 1: bad.append((m[\"id\"], n))",
