@@ -4,7 +4,6 @@
 #define CHIPZEN_DECIDE_H
 
 #include "../montecarlo/MonteCarloSimulator.h"
-#include "../model/poker_math.h"
 
 #include <algorithm>
 #include <cmath>
@@ -172,16 +171,7 @@ struct Decision {
     bool bluff = false;   // true when this bet is made with a hand that cannot win a showdown
 };
 
-#ifndef OPEN_EQ
-#define OPEN_EQ 0.50       // ponytail: fitted; minimum raw equity to open
-#endif
-#ifndef OPEN_SIZE_BB
-#define OPEN_SIZE_BB 2.5
-#endif
-#ifndef OPEN_MAX_BB
-// open only at or under this many big blinds at hand start
-#define OPEN_MAX_BB 1e9
-#endif
+constexpr double kOpenEq = 0.50;  // ponytail: fitted; minimum raw equity to open
 
 // `realizationScale`, `bluffEnabled` and `preflopRealization` exist so tools/bench.py can A/B them;
 // the defaults are the shipping behaviour.
@@ -193,6 +183,7 @@ inline Decision decideFull(const std::vector<Card> &hole,
                           double rangeFloor = 0.0, unsigned long long seed = 0,
                           double preflopRealization = kPreflopRealization,
                           int villainCalls = 0, double callNarrow = kCallNarrow) {
+    if (sims <= 0) sims = 5000;
     // The SDK passes to_call uncapped; we can only call our stack.
     if (toCall > stack && stack > 0) { pot -= toCall - stack; toCall = stack; }
     Decision d;
@@ -215,7 +206,7 @@ inline Decision decideFull(const std::vector<Card> &hole,
         : equity;
     d.realized = shaded;
 
-    d.required = (toCall > 0) ? PokerMath::calculatePotOddsPercentage(pot, toCall) : 0.0;
+    d.required = (toCall > 0 && pot + toCall > 0) ? toCall / static_cast<double>(pot + toCall) : 0.0;
 
     double stackInBB = (bb > 0) ? static_cast<double>(stack) / bb : 100.0;
 
@@ -229,9 +220,8 @@ inline Decision decideFull(const std::vector<Card> &hole,
     // ponytail: the 0.50 cut is fitted, not solved. A solved short-stack
     // open/shove table would replace it.
     // toCall < bb: only the blind difference is owed; more means a raise we did not count, not an open.
-    if (board.empty() && villainRaises == 0 && toCall > 0 && toCall < bb && bb > 0 && equity >= OPEN_EQ &&
-        (stack + bb - toCall) / static_cast<double>(bb) <= OPEN_MAX_BB) {
-        int open = boundedRaise(static_cast<int>(OPEN_SIZE_BB * bb), minRaise, maxRaise);
+    if (board.empty() && villainRaises == 0 && toCall > 0 && toCall < bb && bb > 0 && equity >= kOpenEq) {
+        int open = boundedRaise(static_cast<int>(2.5 * bb), minRaise, maxRaise);
         if (open > 0) { d.action = "raise"; d.amount = open; return d; }
     }
 

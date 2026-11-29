@@ -31,9 +31,6 @@ public:
     double getWinPercentage() const;
     double getTiePercentage() const;
     double getLosePercentage() const;
-    
-    double getWinRateStdDev() const;
-    std::pair<double, double> getConfidenceInterval(double confidence = 0.95) const;
 
     // Equity = win% + half of tie%, the expected share of the pot.
     double getEquity() const;
