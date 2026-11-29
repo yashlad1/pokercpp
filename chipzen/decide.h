@@ -4,7 +4,6 @@
 #define CHIPZEN_DECIDE_H
 
 #include "../montecarlo/MonteCarloSimulator.h"
-#include "../model/poker_math.h"
 
 #include <algorithm>
 #include <cmath>
@@ -206,7 +205,7 @@ inline Decision decideFull(const std::vector<Card> &hole,
         : equity;
     d.realized = shaded;
 
-    d.required = (toCall > 0) ? PokerMath::calculatePotOddsPercentage(pot, toCall) : 0.0;
+    d.required = (toCall > 0 && pot + toCall > 0) ? toCall / static_cast<double>(pot + toCall) : 0.0;
 
     double stackInBB = (bb > 0) ? static_cast<double>(stack) / bb : 100.0;
 
