@@ -165,6 +165,11 @@ jobs:
       - name: Test the catalogue check
         run: python tools/test_check_catalogue.py
 
+      - name: Test that the mutant runner gives the same result at any --jobs
+        run: python tools/test_mutant_jobs.py
+        env:
+          PY: python
+
       - name: Test the Slumbot luck adjustment
         run: python tools/test_slumbot_luck.py
 

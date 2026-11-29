@@ -6,6 +6,9 @@ repo), rebuilt, and run against a named test set. A test kills a mutant when
 it exits nonzero (a timeout counts as killed). Results are compared with the
 catalogue's `expect` lists. The real working tree is never touched.
 
+--jobs N (default 3) runs N mutants at once, each in its own worktree with its own build; the report
+stays in catalogue order.
+
 Catalogue: JSON list of {id, file, find, replace, what, expect, why_survives}.
 `find` must match exactly once in its file, otherwise the entry is stale: a run refuses to start and
 `--check-catalogue` prints it and exits 1.
@@ -25,7 +28,7 @@ Known limits (not fixed):
   this run's own worktrees is left over. Untracked files and other worktrees
   appearing or vanishing mid-run (other processes) are printed as notes.
 """
-import argparse, json, os, re, shutil, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 
 ROOT = subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip()
 PY = os.environ.get("PY") or sys.exit("set PY to the python with pybind11, pokerkit, chipzen-bot")
@@ -98,6 +101,9 @@ def stale(cat, base):
     return bad
 
 
+GIT_LOCK = threading.Lock()  # git worktree add/remove touch the shared repo's metadata; one at a time
+
+
 def run_mutant(m, tests, tmp, tails=None):
     """m=None runs the unmutated base. Returns (status, {test: 'killed'|'survived'|'timeout'|'compile-error'}, note).
     status: ok|BUILD-FAIL|BAD-ID|BAD-PATH. tails (optional dict) gets the output of each failing test."""
@@ -106,7 +112,8 @@ def run_mutant(m, tests, tmp, tails=None):
         return "BAD-ID", {}, "id must match [A-Za-z0-9_-]+"
     wt = os.path.join(tmp, "wt-" + mid)
     try:
-        subprocess.run(["git", "worktree", "add", "--detach", wt, BASE], cwd=ROOT, check=True, capture_output=True)
+        with GIT_LOCK:
+            subprocess.run(["git", "worktree", "add", "--detach", wt, BASE], cwd=ROOT, check=True, capture_output=True)
         if m:
             path = os.path.realpath(os.path.join(wt, m["file"]))
             if not path.startswith(os.path.realpath(wt) + os.sep):
@@ -138,8 +145,9 @@ def run_mutant(m, tests, tmp, tails=None):
                     tails[t] = out
         return "ok", res, ""
     finally:
-        subprocess.run(["git", "worktree", "remove", "--force", wt], cwd=ROOT, capture_output=True)
-        subprocess.run(["git", "worktree", "prune"], cwd=ROOT, capture_output=True)
+        with GIT_LOCK:
+            subprocess.run(["git", "worktree", "remove", "--force", wt], cwd=ROOT, capture_output=True)
+            subprocess.run(["git", "worktree", "prune"], cwd=ROOT, capture_output=True)
 
 
 def main():
@@ -149,7 +157,10 @@ def main():
     ap.add_argument("--tests")
     ap.add_argument("--out")
     ap.add_argument("--check-catalogue", action="store_true", help="only check every find matches once")
+    ap.add_argument("--jobs", type=int, default=3, help="mutants run at once (the baseline runs alone first)")
     a = ap.parse_args()
+    if a.jobs < 1:
+        ap.error("--jobs must be at least 1")
 
     global BASE
     BASE = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
@@ -187,24 +198,26 @@ def main():
             if r != "survived":
                 sys.exit(f"baseline failed: {t} ({r}): " + "\n".join(tails[t].strip().splitlines()[-8:]))
         print("baseline: all selected tests pass on", BASE[:7])
-        for m in cat:
-            status, res, note = run_mutant(m, tests, tmp)
-            killed = {t for t, r in res.items() if r != "survived"}
-            expect = set(m.get("expect", []))
-            problems = []
-            if status != "ok":
-                problems.append(f"{status}: {note}")
-            else:
-                missed = sorted(expect - killed)  # a test not run counts as missed
-                if missed:
-                    problems.append(f"expected kill missed: {missed}")
-                if not expect and killed:
-                    problems.append(f"known survivor was killed by {sorted(killed)}")
-            extra = sorted(killed - expect) if expect else []
-            fails += [f"{m['id']}: {p}" for p in problems]
-            rows.append({"id": m["id"], "file": m["file"], "what": m.get("what", ""), "status": status,
-                         "results": res, "expect": sorted(expect), "extra_kills": extra, "problems": problems})
-            print(f"{m['id']}: {status} killed={sorted(killed)} {'FAIL' if problems else 'ok'}", flush=True)
+        with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
+            futs = [pool.submit(run_mutant, m, tests, tmp) for m in cat]
+            for m, fut in zip(cat, futs):  # report in catalogue order as each result is ready
+                status, res, note = fut.result()
+                killed = {t for t, r in res.items() if r != "survived"}
+                expect = set(m.get("expect", []))
+                problems = []
+                if status != "ok":
+                    problems.append(f"{status}: {note}")
+                else:
+                    missed = sorted(expect - killed)  # a test not run counts as missed
+                    if missed:
+                        problems.append(f"expected kill missed: {missed}")
+                    if not expect and killed:
+                        problems.append(f"known survivor was killed by {sorted(killed)}")
+                extra = sorted(killed - expect) if expect else []
+                fails += [f"{m['id']}: {p}" for p in problems]
+                rows.append({"id": m["id"], "file": m["file"], "what": m.get("what", ""), "status": status,
+                             "results": res, "expect": sorted(expect), "extra_kills": extra, "problems": problems})
+                print(f"{m['id']}: {status} killed={sorted(killed)} {'FAIL' if problems else 'ok'}", flush=True)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
         subprocess.run(["git", "worktree", "prune"], cwd=ROOT, capture_output=True)
@@ -225,7 +238,7 @@ def main():
 
     after = snapshot()
     import difflib
-    ours = "mutants-wt-" in after[1]
+    ours = os.path.basename(tmp) in after[1]  # this run's own worktrees only, not another run's
     tracked = lambda t: [l for l in t.splitlines() if not l.startswith("??")]
     if tracked(after[0]) != tracked(before[0]) or ours:
         print("FATAL: tracked files or our worktrees changed during the run", file=sys.stderr)

@@ -57,6 +57,8 @@ expect lists only deterministic killers; flaky killers are noted, not expected
 - ST4 / villain_raises: MEASURED (mutant run on 88d10f5, 27 Nov, full kill set: call_narrow, opponent_stats, parity, villain_raises). the opponent's blind post would count as a raise in test_villain_raises.py
 - ST5 / opponent_stats: MEASURED (mutant run on 88d10f5, 27 Nov, full kill set: opponent_stats). test_live_seat_path_from_is_self_without_my_seat_or_decide: with the is_self test inverted the live seat is the other one, so the counts flip
 
+- --jobs (#203) has no mutant: tools/test_mutant_jobs.py runs the committed run.py from a clone of HEAD, so a mutation in a worktree would never be seen by it.
+
 ## Out of scope
 - Metal bias mutants: +0.03 equity and +0.002 equity in the Metal path (A5, PR #96). They need Metal builds.
 
