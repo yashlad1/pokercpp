@@ -105,14 +105,14 @@ def _raise_band(state: GameState, valid) -> tuple[int, int]:
 class PokerCppBot(Bot):
     def __init__(self):
         super().__init__()
-        self.opponent = Opponent()
-        self._reset_stats({})
-        self._reset_blinds({})
         self._turns = 0
+        self._reset({})
+
+    def _reset(self, match_info):
+        """Everything a new match starts from; __init__ passes {} and on_match_start the real match_info."""
+        self.opponent = Opponent()
         self._state_logs = 0
         self._round_seen, self._round_seq = False, 0
-
-    def _reset_stats(self, match_info):
         self.stats = OpponentStats()
         self._seat = None
         for s in (match_info or {}).get("seats") or []:
@@ -121,6 +121,11 @@ class PokerCppBot(Bot):
         cfg = (match_info or {}).get("game_config") or {}
         stack = cfg.get("starting_stack")
         self._stacks = [stack, stack] if isinstance(stack, int) else None  # hand-start stacks by seat, None if unknown
+        self.ante = int(cfg.get("ante") or 0)
+        self.last_bb = int(cfg.get("big_blind") or 0)
+        self.hand_bb: dict[int, int] = {}
+        self._fixed_bb = None
+        self._last_n = 0
 
     def _observe(self, res):
         """Feed the finished hand to the stats and log them every STATS_EVERY hands."""
@@ -148,20 +153,8 @@ class PokerCppBot(Bot):
     def _log_stats(self):
         logger.info("STATS %s", self.stats.summary())
 
-    def _reset_blinds(self, match_info):
-        cfg = (match_info or {}).get("game_config") or {}
-        self.ante = int(cfg.get("ante") or 0)
-        self.last_bb = int(cfg.get("big_blind") or 0)
-        self.hand_bb: dict[int, int] = {}
-        self._fixed_bb = None
-        self._last_n = 0
-
     def on_match_start(self, match_info):
-        self.opponent = Opponent()
-        self._reset_stats(match_info)
-        self._reset_blinds(match_info)
-        self._state_logs = 0
-        self._round_seen, self._round_seq = False, 0
+        self._reset(match_info)
         try:
             _log_build()
             seats = (match_info or {}).get("seats") or []
