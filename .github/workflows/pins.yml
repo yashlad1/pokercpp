@@ -18,7 +18,8 @@ concurrency:
 jobs:
   pins:
     name: Pins
-    runs-on: ubuntu-latest
+    # The base was captured on this image; moving to another image means capturing a new base.
+    runs-on: ubuntu-26.04
     # The capture took 98 s; 20 minutes leaves wide room.
     timeout-minutes: 20
     defaults:
@@ -37,7 +38,7 @@ jobs:
           cache-dependency-path: .github/workflows/ci.yml
 
       - name: Install Python dependencies
-        run: pip install chipzen-bot==0.7.1 pybind11 pokerkit==0.7.8 pytest numpy
+        run: pip install chipzen-bot==0.7.1 pybind11 pokerkit==0.7.8 pytest numpy==2.5.5
 
       - name: Show the tools capture.sh uses
         run: |
