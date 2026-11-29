@@ -15,6 +15,11 @@ on:
       sessions:
         description: Sessions to play one after another (the scheduled runs play 1)
         default: '1'
+      parallel:
+        description: Jobs to split the sessions across (scheduled runs use 1)
+        type: choice
+        options: ['1', '2', '3', '4']
+        default: '1'
 
 permissions:
   contents: read
@@ -25,9 +30,13 @@ concurrency:
 
 jobs:
   slumbot:
-    name: Slumbot session
+    name: Slumbot shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.parallel == '4' && '[1,2,3,4]' || inputs.parallel == '3' && '[1,2,3]' || inputs.parallel == '2' && '[1,2]' || '[1]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -41,13 +50,16 @@ jobs:
         run: pip install chipzen-bot==0.7.1 pybind11 pokerkit==0.7.8 pytest
 
       - name: Play the session
-        run: tools/slumbot_ci.sh out "$HANDS" "$SIMS" "$SEED" "$SESSIONS"
+        run: |
+          SEED=$(( RUN_NUMBER * 100 + SHARD ))
+          tools/slumbot_ci.sh out "$HANDS" "$SIMS" "$SEED" "$SESSIONS"
         env:
           PY: python
           HANDS: ${{ inputs.hands || '1000' }}
           SIMS: ${{ inputs.sims || '5000' }}
           SESSIONS: ${{ inputs.sessions || '1' }}
-          SEED: ${{ github.run_number }}
+          RUN_NUMBER: ${{ github.run_number }}
+          SHARD: ${{ matrix.shard }}
 
       - name: Summary
         if: always()
@@ -67,6 +79,35 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: slumbot-${{ github.run_number }}-${{ github.sha }}
+          name: slumbot-${{ github.run_number }}-${{ github.sha }}-shard${{ matrix.shard }}
+          path: out/
+          retention-days: 90
+
+  combine:
+    name: Combine shards
+    needs: slumbot
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: slumbot-${{ github.run_number }}-${{ github.sha }}-shard*
+          path: shards/
+
+      - name: Combine
+        run: tools/slumbot_combine.sh shards out
+        env:
+          PY: python3
+
+      - name: Summary
+        if: always()
+        run: cat out/summary.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: slumbot-${{ github.run_number }}-${{ github.sha }}-combined
           path: out/
           retention-days: 90

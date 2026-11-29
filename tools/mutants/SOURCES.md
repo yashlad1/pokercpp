@@ -80,6 +80,7 @@ expect lists only deterministic killers; flaky killers are noted, not expected
 - LK2 / slumbot_luck: PREDICTED. test_river_showdown_no_all_in_several_streets: the corrections weight by the pot at the deal (400, 1000, 2200), so the pot after the street's betting gives a different street_chips
 - LK3 / slumbot_luck_eval: PREDICTED. a wheel (A2345) must rank as a five-high straight and agree with pokerkit (applied by hand: 3 of 16 eval tests fail, the 19 luck tests still pass)
 - G2 / play_match: PREDICTED. test_trap_empty_log_skips_import (the trap imports with an empty log)
+- SC1 / slumbot_combine: PREDICTED. test_combine_summary_one_line_per_shard_then_headline: the summary must carry the first 12 lines of the combined report, so a shorter head leaves no contiguous match
 - WH1 / slumbot_why: PREDICTED. test_ties_count_half: the judged decision has a split outcome, and a tie counted 0 changes true_equity and the cause
 - WH2 / slumbot_why: PREDICTED. test_unknown_cards_null_empty_or_missing_do_not_crash (with the key test back in explain, a null or empty bot_hole reaches true_equity and crashes)
 - WH3 / slumbot_why: PREDICTED. test_unknown_cards_final_fold_is_unknown_not_a_crash (a null-cards hand ending in a fold reaches the judged check before explain; with the key test it crashes in true_equity)

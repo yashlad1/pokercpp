@@ -157,6 +157,9 @@ jobs:
       - name: Test the Slumbot CI script
         run: python tools/test_slumbot_ci.py
 
+      - name: Test the Slumbot shard combiner
+        run: python tools/test_slumbot_combine.py
+
       - name: Check the mutant catalogue
         run: python tools/mutants/run.py --check-catalogue
         env:

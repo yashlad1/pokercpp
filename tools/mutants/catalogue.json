@@ -656,5 +656,16 @@
    "river_cf"
   ],
   "why_survives": ""
+ },
+ {
+  "id": "SC1",
+  "file": "tools/slumbot_combine.sh",
+  "find": "head -n 12 \"$OUT/report.txt\"",
+  "replace": "head -n 6 \"$OUT/report.txt\"",
+  "what": "the combined summary carries only the first 6 report lines, not 12",
+  "expect": [
+   "slumbot_combine"
+  ],
+  "why_survives": ""
  }
 ]
