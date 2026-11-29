@@ -57,6 +57,8 @@ expect lists only deterministic killers; flaky killers are noted, not expected
 - ST4 / villain_raises: MEASURED (mutant run on 88d10f5, 27 Nov, full kill set: call_narrow, opponent_stats, parity, villain_raises). the opponent's blind post would count as a raise in test_villain_raises.py
 - ST5 / opponent_stats: MEASURED (mutant run on 88d10f5, 27 Nov, full kill set: opponent_stats). test_live_seat_path_from_is_self_without_my_seat_or_decide: with the is_self test inverted the live seat is the other one, so the counts flip
 
+- --jobs (#203) has no mutant: tools/test_mutant_jobs.py runs the committed run.py from a clone of HEAD, so a mutation in a worktree would never be seen by it.
+
 ## Out of scope
 - Metal bias mutants: +0.03 equity and +0.002 equity in the Metal path (A5, PR #96). They need Metal builds.
 
@@ -72,6 +74,7 @@ expect lists only deterministic killers; flaky killers are noted, not expected
 - SE1 / slumbot_exit: PREDICTED. test_unreachable_server_exits_nonzero: every request fails, the session stops early, and the exit code must not be 0
 - MS1 / slumbot_ci: PREDICTED. test_b_failing_session_stops_the_rest: the stub fails session 2 and session 3 must not run
 - MS2 / slumbot_ci: PREDICTED. test_e_failed_report_makes_the_run_red: the session exits 0 but its log is unparseable, so the report crashes and the script must exit non-zero
+- CC1 / check_catalogue: PREDICTED. test_two_matches (an entry whose find matches twice must be reported with its count and exit 1)
 - G1 / import_logs: PREDICTED. test_bare_subcommand_text_does_not_block (the bare pattern matches the dummy process and refuses)
 - LK1 / slumbot_luck: PREDICTED. test_split_counts_half: the split hand needs the tie counted half (eq 23/44, adjusted +909.09, not -15454.5)
 - LK2 / slumbot_luck: PREDICTED. test_river_showdown_no_all_in_several_streets: the corrections weight by the pot at the deal (400, 1000, 2200), so the pot after the street's betting gives a different street_chips
