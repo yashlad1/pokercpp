@@ -88,3 +88,5 @@ expect lists only deterministic killers; flaky killers are noted, not expected
 - NL1 / range_lab: PREDICTED. test_river_decision_ignores_slumbots_response_to_our_bet and test_flop_check_ignores_his_later_bet (a fold or call after our river bet, or his bet after our flop check, must not change the score)
 - PB1 / range_lab: PREDICTED. test_polarised_bet_is_u_shaped_and_bounded, test_bluff_mass_share_matches_requested and test_polarised_river_bet_keeps_weight_on_a_weak_hand (with bluff forced to 0 the bet curve is monotone)
 - RL3 / range_lab: PREDICTED. test_cli_skips_hands_without_slumbots_cards (a hand with a null, empty or missing bot_hole must count in no n; unskipped it crashes in _key)
+- RC1 / river_cf: PREDICTED. test_exact_delta_tie (a tied showdown must net (P - C)/2, not 0)
+- RC2 / river_cf: PREDICTED. test_scoring_set_other_hands_do_not_change_the_score (rates pooled over the scoring set shift with the extra hands)
