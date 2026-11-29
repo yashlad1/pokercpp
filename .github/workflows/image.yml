@@ -19,6 +19,9 @@ jobs:
     name: Image (amd64)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 
@@ -40,7 +43,7 @@ jobs:
             python -c "import pokercpp_engine, sys; sys.exit(pokercpp_engine.build_info()[\"git_sha\"] != \"$SHA\")"
             sha256sum bot.py
           ' | tee image-out.txt
-          IMAGE_HASH=$(grep ' bot.py$' image-out.txt | cut -d' ' -f1)
+          IMAGE_HASH=$(grep -E '^[0-9a-f]{64}  bot\.py$' image-out.txt | cut -d' ' -f1)
           REPO_HASH=$(sha256sum chipzen/bot.py | cut -d' ' -f1)
           echo "image $IMAGE_HASH"
           echo "repo  $REPO_HASH"
