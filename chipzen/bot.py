@@ -383,7 +383,7 @@ async def _amain() -> None:
         format="%(asctime)s %(name)s %(levelname)s %(message)s",
     )
     _log_build()
-    ws_url = os.environ.get("CHIPZEN_WS_URL") or os.environ.get("CHIPZEN_URL", "")
+    ws_url = os.environ.get("CHIPZEN_WS_URL")
     if not ws_url:
         logger.error("CHIPZEN_WS_URL is required")
         sys.exit(2)
