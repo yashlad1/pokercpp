@@ -171,3 +171,6 @@ jobs:
 
       - name: Test the range lab config-A reproduction
         run: python -m pytest tools/test_range_lab_repro.py -q
+
+      - name: Test the river call/fold scorer
+        run: python tools/test_river_cf.py

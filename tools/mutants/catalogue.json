@@ -590,5 +590,27 @@
    "range_lab"
   ],
   "why_survives": ""
+ },
+ {
+  "id": "RC1",
+  "file": "tools/river_cf.py",
+  "find": "else (P - C) / 2\n",
+  "replace": "else 0\n",
+  "what": "a tied showdown scores 0 instead of (P - C)/2",
+  "expect": [
+   "river_cf"
+  ],
+  "why_survives": ""
+ },
+ {
+  "id": "RC2",
+  "file": "tools/river_cf.py",
+  "find": "rl.rates([h for h in train if h.get(\"bot_hole\")])",
+  "replace": "rl.rates([h for h in train + score if h.get(\"bot_hole\")])",
+  "what": "his rates are pooled over the training and the scoring logs",
+  "expect": [
+   "river_cf"
+  ],
+  "why_survives": ""
  }
 ]
