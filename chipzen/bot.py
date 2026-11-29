@@ -344,9 +344,6 @@ class PokerCppBot(Bot):
 
     def _to_action(self, d: dict, state: GameState, valid: list[str]) -> Action:
         # The engine knows nothing of the actions offered this turn, so every branch re-checks valid_actions.
-        if not d:
-            return self._safe_default(state, valid)
-
         word = d["action"]
 
         if word == "raise" and "raise" not in valid and "all_in" in valid:
