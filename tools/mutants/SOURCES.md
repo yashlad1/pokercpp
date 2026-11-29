@@ -80,6 +80,9 @@ expect lists only deterministic killers; flaky killers are noted, not expected
 - LK2 / slumbot_luck: PREDICTED. test_river_showdown_no_all_in_several_streets: the corrections weight by the pot at the deal (400, 1000, 2200), so the pot after the street's betting gives a different street_chips
 - LK3 / slumbot_luck_eval: PREDICTED. a wheel (A2345) must rank as a five-high straight and agree with pokerkit (applied by hand: 3 of 16 eval tests fail, the 19 luck tests still pass)
 - G2 / play_match: PREDICTED. test_trap_empty_log_skips_import (the trap imports with an empty log)
+- WH1 / slumbot_why: PREDICTED. test_ties_count_half: the judged decision has a split outcome, and a tie counted 0 changes true_equity and the cause
+- WH2 / slumbot_why: PREDICTED. test_unknown_cards_null_empty_or_missing_do_not_crash (with the key test back in explain, a null or empty bot_hole reaches true_equity and crashes)
+- WH3 / slumbot_why: PREDICTED. test_unknown_cards_final_fold_is_unknown_not_a_crash (a null-cards hand ending in a fold reaches the judged check before explain; with the key test it crashes in true_equity)
 - RL1 / range_lab: PREDICTED. test_update_never_zeroes_a_weight_and_keeps_the_floor (with the blend with the mean removed the weights of weak combos fall below 5% of the mean)
 - RL2 / range_lab: PREDICTED. test_in_top_count_with_tie_at_cutoff (k=2 cuts the b/c tie: ascending keeps b, descending would keep c)
 - NL1 / range_lab: PREDICTED. test_river_decision_ignores_slumbots_response_to_our_bet and test_flop_check_ignores_his_later_bet (a fold or call after our river bet, or his bet after our flop check, must not change the score)
