@@ -85,6 +85,22 @@ class CheckCatalogue(unittest.TestCase):
         self.assertIn("GONE7", out)
         self.assertNotIn("baseline:", out)
 
+    def test_reads_committed_not_working_tree_missing_at_head(self):
+        (self.dir / "t.py").write_text(TARGET + "gamma = 3\n")  # uncommitted
+        r = self.run_tool([entry("HEADGONE9", "gamma = 3")], "--check-catalogue", timeout=30)
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 1, out)
+        self.assertIn("HEADGONE9", out)
+
+    def test_reads_committed_not_working_tree_present_at_head(self):
+        (self.dir / "t.py").write_text(TARGET + "gamma = 3\n")
+        for cmd in (["add", "t.py"],
+                    ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "y"]):
+            subprocess.run(["git", *cmd], cwd=self.dir, check=True)
+        (self.dir / "t.py").write_text(TARGET)  # uncommitted removal
+        r = self.run_tool([entry("HEADOK9", "gamma = 3")], "--check-catalogue", timeout=30)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
