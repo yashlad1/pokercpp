@@ -198,7 +198,8 @@ def main():
             if r != "survived":
                 sys.exit(f"baseline failed: {t} ({r}): " + "\n".join(tails[t].strip().splitlines()[-8:]))
         print("baseline: all selected tests pass on", BASE[:7])
-        with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
+        pool = concurrent.futures.ThreadPoolExecutor(a.jobs)
+        try:
             futs = [pool.submit(run_mutant, m, tests, tmp) for m in cat]
             for m, fut in zip(cat, futs):  # report in catalogue order as each result is ready
                 status, res, note = fut.result()
@@ -218,6 +219,8 @@ def main():
                 rows.append({"id": m["id"], "file": m["file"], "what": m.get("what", ""), "status": status,
                              "results": res, "expect": sorted(expect), "extra_kills": extra, "problems": problems})
                 print(f"{m['id']}: {status} killed={sorted(killed)} {'FAIL' if problems else 'ok'}", flush=True)
+        finally:
+            pool.shutdown(cancel_futures=True)  # on an abort, only the running mutants finish, not the queue
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
         subprocess.run(["git", "worktree", "prune"], cwd=ROOT, capture_output=True)
