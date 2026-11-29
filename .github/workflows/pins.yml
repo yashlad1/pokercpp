@@ -41,18 +41,10 @@ jobs:
       - name: Install Python dependencies
         run: pip install chipzen-bot==0.7.1 pybind11 pokerkit==0.7.8 pytest numpy
 
-      # capture.sh was written on macOS: its `sed -i ''` is BSD syntax. A `sed` on PATH drops that empty
-      # suffix argument so the same script runs unchanged on GNU sed. Everything else it calls exists here.
-      - name: Make sed accept the BSD -i form
+      - name: Show the tools capture.sh uses
         run: |
-          mkdir -p "$RUNNER_TEMP/shim"
-          cat > "$RUNNER_TEMP/shim/sed" <<'EOF'
-          #!/bin/bash
-          if [ "${1:-}" = "-i" ] && [ "${2-x}" = "" ]; then shift 2; set -- -i "$@"; fi
-          exec /usr/bin/sed "$@"
-          EOF
-          chmod +x "$RUNNER_TEMP/shim/sed"
-          echo "$RUNNER_TEMP/shim" >> "$GITHUB_PATH"
+          clang++ --version
+          rsync --version | head -1
 
       # capture.sh builds the engine, the solver and the september engine itself.
       - name: Capture the pins
