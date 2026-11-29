@@ -1,6 +1,6 @@
 # No-play-change pin base, Linux (kPreflopRealization 0.85)
 
-Base commit: **ebfcb86** (the merge of the #214 branch into main ea942ab; kPreflopRealization 0.85, 29 Nov 2026). The play is the same as the macOS base eb4f96a: main passed that base 83/83 at bdbfffd, and only CI files and text changed after. The files here are what `tools/pins/capture.sh` wrote (json, jsonl and txt only; the solver binary and build log are not kept).
+Base commit: **849546d** (the merge of the #214 branch into main ea942ab; kPreflopRealization 0.85, 29 Nov 2026). The play is the same as the macOS base eb4f96a: main passed that base 83/83 at bdbfffd, and only CI files and text changed after. The files here are check run 46324875938's own capture at that merge commit (json, jsonl and txt only; the solver binary and build log are not kept). `check.sh` captures outside the repo, so the commit fields read "unknown", as in the macOS base. The pinned results are identical to the phase-1 capture at ebfcb86, which differed only in those commit fields.
 
 ## Platform
 GitHub Actions ubuntu-latest, x86-64, Python 3.13, Ubuntu clang version 21.1.8 (Pins run 46324543790).
