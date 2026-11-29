@@ -176,6 +176,18 @@ class RiverCf(unittest.TestCase):
             self.assertEqual((r["switch_fold_to_call"], r["switch_call_to_fold"]), (0, 0), v)
             self.assertAlmostEqual(r["net_chips"], 0, 6, v)
 
+    # 3b. logged calibration uses the bot's own logged equity over the logged calls
+    def test_logged_calibration_uses_logged_equity(self):
+        lose = hand(CALL_BIG, ["3c", "4d"], ["Kh", "Qc"], AIR_BOARD)   # logged call, loses
+        win = hand(CALL_BIG, ["As", "Ac"], ["8c", "8d"], QUADS)        # logged call, wins
+        lose["decisions"][-1]["equity"] = 0.9
+        win["decisions"][-1]["equity"] = 0.7
+        rep = run_tool(self.d, self.train, [write_log(self.d, "s.jsonl", [lose, win])])
+        for v in VARIANTS:
+            c = rep[v]["calib"]
+            self.assertAlmostEqual(c["logged_equity_mean"], 0.8, 9, v)
+            self.assertAlmostEqual(c["logged_win_rate"], 0.5, 9, v)
+
     # 4. no lookahead. His cards only score: any of his hands that lose to ours give the same
     # report. (A scored river decision ends the hand, so no action of his can follow it.)
     def test_no_lookahead_his_cards_only_score(self):
