@@ -1,0 +1,53 @@
+name: Mutants
+
+# The full mutant run: every catalogue entry is applied to HEAD in its own worktree, built and
+# tested; the job fails when any expected kill is missed. Runs on the pull request's merge commit.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutants-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutants:
+    name: Mutants
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      # A shallow checkout is enough: run.py only needs HEAD (`git worktree add --detach`, `git show HEAD:file`).
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: .github/workflows/ci.yml
+
+      - name: Install Python dependencies
+        run: pip install chipzen-bot==0.7.1 pybind11 pokerkit==0.7.8 pytest
+
+      # No separate solver or engine build: run.py builds both (g++ solver, tools/build_engine.sh) inside
+      # each mutant's worktree, so a prebuilt copy in this checkout would never be used.
+      - name: Run the mutants
+        run: python tools/mutants/run.py --jobs 4 --out mutants-out
+        env:
+          PY: python
+
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f mutants-out/matrix.md ]; then cat mutants-out/matrix.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          overwrite: true
+          name: mutants-${{ github.sha }}
+          path: mutants-out/
+          if-no-files-found: warn
+          retention-days: 90
