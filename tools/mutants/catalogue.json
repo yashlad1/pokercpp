@@ -535,5 +535,16 @@
    "slumbot_ci"
   ],
   "why_survives": ""
+ },
+ {
+  "id": "CC1",
+  "file": "tools/mutants/run.py",
+  "find": "        if n != 1: bad.append((m[\"id\"], n))",
+  "replace": "        if n == 0: bad.append((m[\"id\"], n))",
+  "what": "an entry whose find matches twice passes the catalogue check",
+  "expect": [
+   "check_catalogue"
+  ],
+  "why_survives": ""
  }
 ]

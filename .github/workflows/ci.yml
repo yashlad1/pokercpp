@@ -157,6 +157,14 @@ jobs:
       - name: Test the Slumbot CI script
         run: python tools/test_slumbot_ci.py
 
+      - name: Check the mutant catalogue
+        run: python tools/mutants/run.py --check-catalogue
+        env:
+          PY: python
+
+      - name: Test the catalogue check
+        run: python tools/test_check_catalogue.py
+
       - name: Test the Slumbot luck adjustment
         run: python tools/test_slumbot_luck.py
 

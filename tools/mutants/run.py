@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mutation runner. Local only, never in CI.
+"""Mutation runner. Full runs are local only, never in CI; `--check-catalogue` is cheap and CI-safe.
 
 Each mutant is applied in a throwaway detached worktree of HEAD (outside the
 repo), rebuilt, and run against a named test set. A test kills a mutant when
@@ -7,13 +7,14 @@ it exits nonzero (a timeout counts as killed). Results are compared with the
 catalogue's `expect` lists. The real working tree is never touched.
 
 Catalogue: JSON list of {id, file, find, replace, what, expect, why_survives}.
-`find` must match exactly once, otherwise the mutant is STALE (a failure).
+`find` must match exactly once in its file, otherwise the entry is stale: a run refuses to start and
+`--check-catalogue` prints it and exits 1.
 `expect: []` marks a known survivor.
 
   PY=/path/to/python tools/mutants/run.py [--catalogue P] [--only A,B]
                                           [--tests T,U] [--out DIR]
 Exit 1 if an expected test did not kill, a known survivor was killed, or a
-mutant is STALE. Exit 2 if the repo state changed during the run.
+entry is stale. Exit 2 if the repo state changed during the run.
 
 Known limits (not fixed):
 - Caught = nonzero exit. Timeouts and `make` compile errors count as caught for
@@ -47,6 +48,7 @@ TESTS = {
     "bench_coerced": (["{py}", "tools/test_bench_coerced.py"], {"PYTHONPATH": "chipzen"}, 600),
     "opponent": (["{py}", "chipzen/test_opponent.py"], {"PYTHONPATH": "chipzen"}, 600),
     "slumbot_exit": (["{py}", "tools/test_slumbot_exit.py"], {"PYTHONPATH": "chipzen"}, 300),
+    "check_catalogue": (["{py}", "tools/test_check_catalogue.py"], {}, 300),
     "slumbot_ci": (["{py}", "tools/test_slumbot_ci.py"], {"https_proxy": "http://127.0.0.1:9"}, 300),
     "slumbot_report": (["{py}", "tools/test_slumbot_report.py"], {}, 300),
     "slumbot_luck": (["{py}", "tools/test_slumbot_luck.py"], {}, 600),
@@ -85,9 +87,19 @@ def snapshot():
             for c in (["git", "status", "--short"], ["git", "worktree", "list"])]
 
 
+def stale(cat):
+    """[(id, matches)] for entries whose find does not occur exactly once in its file."""
+    bad = []
+    for m in cat:
+        p = os.path.join(ROOT, m["file"])
+        n = open(p).read().count(m["find"]) if m["find"] and os.path.exists(p) else 0
+        if n != 1: bad.append((m["id"], n))
+    return bad
+
+
 def run_mutant(m, tests, tmp, tails=None):
     """m=None runs the unmutated base. Returns (status, {test: 'killed'|'survived'|'timeout'|'compile-error'}, note).
-    status: ok|STALE|BUILD-FAIL|BAD-ID|BAD-PATH. tails (optional dict) gets the output of each failing test."""
+    status: ok|BUILD-FAIL|BAD-ID|BAD-PATH. tails (optional dict) gets the output of each failing test."""
     mid = m["id"] if m else "baseline"
     if not re.fullmatch(r"[A-Za-z0-9_-]+", mid):
         return "BAD-ID", {}, "id must match [A-Za-z0-9_-]+"
@@ -98,10 +110,7 @@ def run_mutant(m, tests, tmp, tails=None):
             path = os.path.realpath(os.path.join(wt, m["file"]))
             if not path.startswith(os.path.realpath(wt) + os.sep):
                 return "BAD-PATH", {}, f"{m['file']} escapes the worktree"
-            src = open(path).read() if os.path.exists(path) else ""
-            n = src.count(m["find"]) if m["find"] else 0
-            if n != 1:
-                return "STALE", {}, f"find matched {n} times in {m['file']}"
+            src = open(path).read()  # the upfront stale() check guarantees one match
             open(path, "w").write(src.replace(m["find"], m["replace"]))
         need_engine = any(t not in MAKE_TESTS for t in tests)
         solver = os.path.join(tmp, "solver-" + mid)
@@ -133,14 +142,20 @@ def run_mutant(m, tests, tmp, tails=None):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Local only, never in CI.")
+    ap = argparse.ArgumentParser(description="Full runs are local only, never in CI; --check-catalogue is CI-safe.")
     ap.add_argument("--catalogue", default=os.path.join(ROOT, "tools/mutants/catalogue.json"))
     ap.add_argument("--only")
     ap.add_argument("--tests")
     ap.add_argument("--out")
+    ap.add_argument("--check-catalogue", action="store_true", help="only check every find matches once")
     a = ap.parse_args()
 
-    print("Local only, never in CI.")
+    bad = stale(json.load(open(a.catalogue)))
+    for id_, n in bad:
+        print(f"STALE {id_}: find matched {n} times", file=sys.stderr)
+    if bad or a.check_catalogue:
+        sys.exit(1 if bad else 0)
+    print("Full runs are local only, never in CI.")
     global BASE
     BASE = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     print("base commit", BASE)
