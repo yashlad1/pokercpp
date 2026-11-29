@@ -87,12 +87,13 @@ def snapshot():
             for c in (["git", "status", "--short"], ["git", "worktree", "list"])]
 
 
-def stale(cat):
-    """[(id, matches)] for entries whose find does not occur exactly once in its file."""
+def stale(cat, base):
+    """[(id, matches)] for entries whose find does not occur exactly once in its file as committed at base,
+    the bytes every mutant is applied to."""
     bad = []
     for m in cat:
-        p = os.path.join(ROOT, m["file"])
-        n = open(p).read().count(m["find"]) if m["find"] and os.path.exists(p) else 0
+        r = subprocess.run(["git", "show", f"{base}:{m['file']}"], cwd=ROOT, capture_output=True, text=True)
+        n = r.stdout.count(m["find"]) if m["find"] and r.returncode == 0 else 0
         if n != 1: bad.append((m["id"], n))
     return bad
 
@@ -150,14 +151,14 @@ def main():
     ap.add_argument("--check-catalogue", action="store_true", help="only check every find matches once")
     a = ap.parse_args()
 
-    bad = stale(json.load(open(a.catalogue)))
+    global BASE
+    BASE = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    bad = stale(json.load(open(a.catalogue)), BASE)
     for id_, n in bad:
         print(f"STALE {id_}: find matched {n} times", file=sys.stderr)
     if bad or a.check_catalogue:
         sys.exit(1 if bad else 0)
     print("Full runs are local only, never in CI.")
-    global BASE
-    BASE = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     print("base commit", BASE)
     if subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT, text=True):
         sys.exit("tracked files are dirty; commit or stash first")
