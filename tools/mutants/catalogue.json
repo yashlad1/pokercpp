@@ -592,6 +592,50 @@
   "why_survives": ""
  },
  {
+  "id": "CC1",
+  "file": "tools/mutants/run.py",
+  "find": "        if n != 1: bad.append((m[\"id\"], n))",
+  "replace": "        if n == 0: bad.append((m[\"id\"], n))",
+  "what": "an entry whose find matches twice passes the catalogue check",
+  "expect": [
+   "check_catalogue"
+  ],
+  "why_survives": ""
+ },
+ {
+  "id": "WH1",
+  "file": "tools/slumbot_why.py",
+  "find": "else 0.5  # a split counts half",
+  "replace": "else 0.0  # a split counts half",
+  "what": "a split pot counted as a loss in true equity",
+  "expect": [
+   "slumbot_why"
+  ],
+  "why_survives": ""
+ },
+ {
+  "id": "WH2",
+  "file": "tools/slumbot_why.py",
+  "find": "    if not h.get(\"bot_hole\"):\n        return None, None, \"unknown (cards not shown)\"",
+  "replace": "    if \"bot_hole\" not in h:\n        return None, None, \"unknown (cards not shown)\"",
+  "what": "a null or empty bot_hole is no longer read as cards not shown in explain",
+  "expect": [
+   "slumbot_why"
+  ],
+  "why_survives": ""
+ },
+ {
+  "id": "WH3",
+  "file": "tools/slumbot_why.py",
+  "find": "        if not h.get(\"bot_hole\") or true_equity(",
+  "replace": "        if \"bot_hole\" not in h or true_equity(",
+  "what": "a null or empty bot_hole is no longer read as cards not shown in judged",
+  "expect": [
+   "slumbot_why"
+  ],
+  "why_survives": ""
+ },
+ {
   "id": "RC1",
   "file": "tools/river_cf.py",
   "find": "else (P - C) / 2\n",
