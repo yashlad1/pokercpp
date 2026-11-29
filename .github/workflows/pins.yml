@@ -1,0 +1,68 @@
+name: Pins
+
+# The no-play-change pins (tools/pins/). PHASE 1: capture only. The committed base
+# (results/baselines/2026-11-26-pins-085) was captured on macOS, and the engine's
+# std::uniform_int_distribution / std::shuffle may sample differently on Linux, so nothing is compared
+# yet. The check against a base (tools/pins/check.sh) comes in the next commit, once the Linux capture
+# has been compared with the base.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pins-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pins:
+    name: Pins
+    runs-on: ubuntu-latest
+    # ~33 bench/B4 jobs on 4 processes plus two match runs, on a 4-vCPU runner at most; 120 minutes
+    # leaves room over that, and an unmeasured first run is better capped than cut short.
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Full history: capture.sh builds the "september" opponent from c057f40 with `git archive`.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: .github/workflows/ci.yml
+
+      - name: Install Python dependencies
+        run: pip install chipzen-bot==0.7.1 pybind11 pokerkit==0.7.8 pytest numpy
+
+      # capture.sh was written on macOS: its `sed -i ''` is BSD syntax. A `sed` on PATH drops that empty
+      # suffix argument so the same script runs unchanged on GNU sed. Everything else it calls exists here.
+      - name: Make sed accept the BSD -i form
+        run: |
+          mkdir -p "$RUNNER_TEMP/shim"
+          cat > "$RUNNER_TEMP/shim/sed" <<'EOF'
+          #!/bin/bash
+          if [ "${1:-}" = "-i" ] && [ "${2-x}" = "" ]; then shift 2; set -- -i "$@"; fi
+          exec /usr/bin/sed "$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/shim/sed"
+          echo "$RUNNER_TEMP/shim" >> "$GITHUB_PATH"
+
+      # capture.sh builds the engine, the solver and the september engine itself.
+      - name: Capture the pins
+        run: PY=python tools/pins/capture.sh "$PWD" pins-out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          overwrite: true
+          name: pins-${{ github.sha }}
+          path: pins-out/
+          if-no-files-found: warn
+          retention-days: 90
