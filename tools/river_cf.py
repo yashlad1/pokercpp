@@ -53,8 +53,8 @@ def equity(mine, board, w):
 def score_hand(h, R):
     """[(variant, model_equity, call_result, P, C, logged_call)] for each scored decision, plus raises skipped."""
     river = [(n, d) for n, d in enumerate(d for d in h["decisions"] if d["street"] == 5) if d["to_call"] > 0]
-    raises = sum(d["action"] == "b" for _, d in river)
-    river_idx = [(n, d) for n, d in river if d["action"] in "cf"]
+    raises = sum(d["sent"][0] == "b" for _, d in river)
+    river_idx = [(n, d) for n, d in river if d["sent"][0] in "cf"]
     if not river_idx or len(h["board"]) < 5:
         return [], raises
     board = h["board"]
@@ -71,7 +71,7 @@ def score_hand(h, R):
                 idx += 1
             P, C = d["pot"], d["to_call"]
             res = P if mine > his else -C if mine < his else (P - C) / 2
-            out.append((v, equity(mine, board, w), res, P, C, d["action"] == "c"))
+            out.append((v, equity(mine, board, w), res, P, C, d["sent"][0] == "c"))
     return out, raises
 
 
