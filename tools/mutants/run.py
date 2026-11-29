@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mutation runner. Full runs are local only, never in CI; `--check-catalogue` is cheap and CI-safe.
+"""Mutation runner. The full run goes in the Mutants workflow on every pull request; `--check-catalogue` is cheap and CI-safe.
 
 Each mutant is applied in a throwaway detached worktree of HEAD (outside the
 repo), rebuilt, and run against a named test set. A test kills a mutant when
@@ -155,7 +155,7 @@ def run_mutant(m, tests, tmp, tails=None):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Full runs are local only, never in CI; --check-catalogue is CI-safe.")
+    ap = argparse.ArgumentParser(description="Full runs go in the Mutants workflow on every pull request; --check-catalogue is CI-safe.")
     ap.add_argument("--catalogue", default=os.path.join(ROOT, "tools/mutants/catalogue.json"))
     ap.add_argument("--only")
     ap.add_argument("--tests")
@@ -173,7 +173,6 @@ def main():
         print(f"STALE {id_}: find matched {n} times", file=sys.stderr)
     if bad or a.check_catalogue:
         sys.exit(1 if bad else 0)
-    print("Full runs are local only, never in CI.")
     print("base commit", BASE)
     if subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT, text=True):
         sys.exit("tracked files are dirty; commit or stash first")
