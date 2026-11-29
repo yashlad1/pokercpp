@@ -49,7 +49,6 @@ int main() {
             continue;
         }
 
-        if (sims <= 0) sims = 5000;
         chipzen::Decision d = chipzen::decideFull(hole, board, pot, toCall, minRaise, maxRaise,
                                                   stack, bb, sims, villainRaises,
                                                   1.0, true, 0.0, seed);

@@ -183,6 +183,7 @@ inline Decision decideFull(const std::vector<Card> &hole,
                           double rangeFloor = 0.0, unsigned long long seed = 0,
                           double preflopRealization = kPreflopRealization,
                           int villainCalls = 0, double callNarrow = kCallNarrow) {
+    if (sims <= 0) sims = 5000;
     // The SDK passes to_call uncapped; we can only call our stack.
     if (toCall > stack && stack > 0) { pot -= toCall - stack; toCall = stack; }
     Decision d;

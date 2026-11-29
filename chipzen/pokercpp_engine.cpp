@@ -37,7 +37,6 @@ static py::dict decide(const std::vector<std::string> &hole,
     }
     std::vector<Card> h = parseCards(hole);
     std::vector<Card> b = parseCards(board);
-    if (sims <= 0) sims = 5000;
 
     chipzen::Decision d;
     {
