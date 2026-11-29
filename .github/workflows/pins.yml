@@ -1,10 +1,9 @@
 name: Pins
 
-# The no-play-change pins (tools/pins/). PHASE 1: capture only. The committed base
-# (results/baselines/2026-11-26-pins-085) was captured on macOS, and the engine's
-# std::uniform_int_distribution / std::shuffle may sample differently on Linux, so nothing is compared
-# yet. The check against a base (tools/pins/check.sh) comes in the next commit, once the Linux capture
-# has been compared with the base.
+# The no-play-change pins (tools/pins/). Checks the pull request against the Linux base
+# results/baselines/2026-11-29-pins-085-linux, captured on this runner type: the engine's sampling differs
+# between platforms (libc++ vs libstdc++, arm64 vs x86-64), so the macOS base 2026-11-26-pins-085 does not
+# match here (80 of 83 checks differ) and is kept for reference only.
 on:
   pull_request:
   workflow_dispatch:
@@ -20,9 +19,8 @@ jobs:
   pins:
     name: Pins
     runs-on: ubuntu-latest
-    # ~33 bench/B4 jobs on 4 processes plus two match runs, on a 4-vCPU runner at most; 120 minutes
-    # leaves room over that, and an unmeasured first run is better capped than cut short.
-    timeout-minutes: 120
+    # The capture took 98 s; 20 minutes leaves wide room.
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash
@@ -46,15 +44,17 @@ jobs:
           clang++ --version
           rsync --version | head -1
 
-      # capture.sh builds the engine, the solver and the september engine itself.
-      - name: Capture the pins
-        run: PY=python tools/pins/capture.sh "$PWD" pins-out
+      # check.sh runs capture.sh (it builds the engine, the solver and the september engine) and compares.
+      - name: Check the pins
+        run: |
+          mkdir -p "$RUNNER_TEMP/pins"
+          TMPDIR="$RUNNER_TEMP/pins" KEEP=1 PY=python tools/pins/check.sh "$PWD"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           overwrite: true
           name: pins-${{ github.sha }}
-          path: pins-out/
+          path: ${{ runner.temp }}/pins/
           if-no-files-found: warn
           retention-days: 90

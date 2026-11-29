@@ -1,0 +1,6 @@
+commits: A ebfcb86, B ebfcb86
+knobs differ: A {'realization_scale': 1.0, 'bluff_enabled': True, 'memory': True, 'preflop_realization': None}, B {'realization_scale': 1.0, 'bluff_enabled': True, 'memory': False, 'preflop_realization': None}
+vs aggro, 25 bb deep, seed0 700001, 400 hands each
+  A: -8.8 bb/100   95% CI [-118.3, +100.8]
+  B: -50.4 bb/100   95% CI [-129.7, +28.9]
+A - B: +41.6 bb/100   95% CI [-62.4, +145.6]   inconclusive
