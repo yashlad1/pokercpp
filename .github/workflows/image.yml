@@ -1,0 +1,55 @@
+name: Image
+
+# Builds the Chipzen bot image (linux/amd64, as the platform runs it) on the pull request's merge
+# commit and checks it: chipzen-sdk validate, the engine's git_sha, the shipped bot.py, and the two
+# bot tests inside the image. Nothing is pushed or uploaded. Replaces building images on the Mac.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: Image (amd64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          echo "SHA=$SHA" >> "$GITHUB_ENV"
+          docker build --platform linux/amd64 --build-arg GIT_SHA=$SHA \
+            -f chipzen/Dockerfile -t pokercpp:ci .
+
+      # The same checks the Mac gate ran: validate, provenance, and the bot.py that ships.
+      - name: Validate and check provenance
+        run: |
+          docker run --rm --platform linux/amd64 --entrypoint sh -e SHA pokercpp:ci -c '
+            set -e
+            cd /bot
+            chipzen-sdk validate .
+            python -c "import pokercpp_engine; print(pokercpp_engine.build_info())"
+            python -c "import pokercpp_engine, sys; sys.exit(pokercpp_engine.build_info()[\"git_sha\"] != \"$SHA\")"
+            sha256sum bot.py
+          ' | tee image-out.txt
+          IMAGE_HASH=$(grep ' bot.py$' image-out.txt | cut -d' ' -f1)
+          REPO_HASH=$(sha256sum chipzen/bot.py | cut -d' ' -f1)
+          echo "image $IMAGE_HASH"
+          echo "repo  $REPO_HASH"
+          [ -n "$IMAGE_HASH" ] && [ "$IMAGE_HASH" = "$REPO_HASH" ]
+
+      # Mounted as tools/docker_local.sh does: the tests are not part of the image.
+      - name: Bot tests in the image
+        run: |
+          for t in test_bot_sdk.py test_v4.py; do
+            docker run --rm --platform linux/amd64 -v "$PWD/chipzen/$t:/bot/$t" \
+              --entrypoint sh pokercpp:ci -c "cd /bot && python $t"
+          done
