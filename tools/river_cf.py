@@ -71,7 +71,7 @@ def score_hand(h, R):
                 idx += 1
             P, C = d["pot"], d["to_call"]
             res = P if mine > his else -C if mine < his else (P - C) / 2
-            out.append((v, equity(mine, board, w), res, P, C, d["sent"][0] == "c"))
+            out.append((v, equity(mine, board, w), res, P, C, d["sent"][0] == "c", d["equity"]))
     return out, raises
 
 
@@ -98,14 +98,14 @@ def run(train, score, seed):
             continue
         rows, raises = score_hand(h, R)
         per = {v: 0.0 for v in VARIANTS}
-        for v, eq, res, P, C, logged_call in rows:
+        for v, eq, res, P, C, logged_call, logged_eq in rows:
             r, c = rep[v], cal[v]
             win = 1.0 if res == P else 0.0 if res == -C else 0.5
             model_call = eq >= C / (P + C)
             r["n_scored"] += 1
-            for call, tag in ((model_call, "m"), (logged_call, "l")):
+            for call, tag, e in ((model_call, "m", eq), (logged_call, "l", logged_eq)):
                 if call:
-                    c[tag + "_eq"].append(eq)
+                    c[tag + "_eq"].append(e)
                     c[tag + "_win"].append(win)
             if model_call != logged_call:
                 r["switch_fold_to_call" if model_call else "switch_call_to_fold"] += 1
