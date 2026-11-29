@@ -123,7 +123,7 @@ def t6():
 
 def t7():
     env = {k: v for k, v in os.environ.items()
-           if k not in ("CHIPZEN_WS_URL", "CHIPZEN_URL", "CHIPZEN_TOKEN", "CHIPZEN_TICKET")}
+           if k not in ("CHIPZEN_WS_URL", "CHIPZEN_TOKEN", "CHIPZEN_TICKET")}
     env["POKERCPP_COMMIT"] = "abc1234"
     p = subprocess.run([sys.executable, bot.__file__], env=env, capture_output=True,
                        text=True, timeout=60)
