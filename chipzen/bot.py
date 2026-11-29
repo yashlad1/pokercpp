@@ -105,14 +105,14 @@ def _raise_band(state: GameState, valid) -> tuple[int, int]:
 class PokerCppBot(Bot):
     def __init__(self):
         super().__init__()
-        self.opponent = Opponent()
-        self._reset_stats({})
-        self._reset_blinds({})
         self._turns = 0
+        self._reset({})
+
+    def _reset(self, match_info):
+        """Everything a new match starts from; __init__ passes {} and on_match_start the real match_info."""
+        self.opponent = Opponent()
         self._state_logs = 0
         self._round_seen, self._round_seq = False, 0
-
-    def _reset_stats(self, match_info):
         self.stats = OpponentStats()
         self._seat = None
         for s in (match_info or {}).get("seats") or []:
@@ -121,6 +121,11 @@ class PokerCppBot(Bot):
         cfg = (match_info or {}).get("game_config") or {}
         stack = cfg.get("starting_stack")
         self._stacks = [stack, stack] if isinstance(stack, int) else None  # hand-start stacks by seat, None if unknown
+        self.ante = int(cfg.get("ante") or 0)
+        self.last_bb = int(cfg.get("big_blind") or 0)
+        self.hand_bb: dict[int, int] = {}
+        self._fixed_bb = None
+        self._last_n = 0
 
     def _observe(self, res):
         """Feed the finished hand to the stats and log them every STATS_EVERY hands."""
@@ -148,20 +153,8 @@ class PokerCppBot(Bot):
     def _log_stats(self):
         logger.info("STATS %s", self.stats.summary())
 
-    def _reset_blinds(self, match_info):
-        cfg = (match_info or {}).get("game_config") or {}
-        self.ante = int(cfg.get("ante") or 0)
-        self.last_bb = int(cfg.get("big_blind") or 0)
-        self.hand_bb: dict[int, int] = {}
-        self._fixed_bb = None
-        self._last_n = 0
-
     def on_match_start(self, match_info):
-        self.opponent = Opponent()
-        self._reset_stats(match_info)
-        self._reset_blinds(match_info)
-        self._state_logs = 0
-        self._round_seen, self._round_seq = False, 0
+        self._reset(match_info)
         try:
             _log_build()
             seats = (match_info or {}).get("seats") or []
@@ -314,9 +307,9 @@ class PokerCppBot(Bot):
             "stack=%s seat=%s dealer=%s opp=%s hist=%s hole=%s board=%s legal=%s "
             "range=%s equity=%s realized=%s required=%s -> %s%s",
             state.hand_number, state.phase, state.pot, state.to_call,
-            bb, getattr(state, "min_raise", None), getattr(state, "max_raise", None),
-            getattr(state, "your_stack", None), getattr(state, "your_seat", None),
-            getattr(state, "dealer_seat", None), getattr(state, "opponent_stacks", None),
+            bb, state.min_raise, state.max_raise,
+            state.your_stack, state.your_seat,
+            state.dealer_seat, getattr(state, "opponent_stacks", None),
             _hist(state),
             "".join(str(c) for c in (state.hole_cards or ())) or "NONE",
             "".join(str(c) for c in (state.board or ())) or "-",
@@ -344,9 +337,6 @@ class PokerCppBot(Bot):
 
     def _to_action(self, d: dict, state: GameState, valid: list[str]) -> Action:
         # The engine knows nothing of the actions offered this turn, so every branch re-checks valid_actions.
-        if not d:
-            return self._safe_default(state, valid)
-
         word = d["action"]
 
         if word == "raise" and "raise" not in valid and "all_in" in valid:
@@ -383,7 +373,7 @@ async def _amain() -> None:
         format="%(asctime)s %(name)s %(levelname)s %(message)s",
     )
     _log_build()
-    ws_url = os.environ.get("CHIPZEN_WS_URL") or os.environ.get("CHIPZEN_URL", "")
+    ws_url = os.environ.get("CHIPZEN_WS_URL")
     if not ws_url:
         logger.error("CHIPZEN_WS_URL is required")
         sys.exit(2)

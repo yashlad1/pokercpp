@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Offline score for #204: would the range lab's board-aware range have made better river call/fold
+decisions than the bot did? Slumbot shows his cards, so the result of a switch is exact:
+  fold -> call: +P (we win), -C (we lose), (P - C)/2 (tie); call -> fold: the negative of that.
+
+  river_cf.py --train LOG [LOG ...] --score LOG [LOG ...] [--seed N] [--out FILE.json]
+
+Measurement only. The model is range_lab's weighted range with the polarised bet curve and config A's knobs;
+his action rates are pooled from the training logs only. His cards only score the switch: never removal,
+weights or rates. Variants: "full" updates on his actions on every street, "river_only" on the river only.
+"""
+import argparse
+import json
+import pathlib
+import random
+import sys
+
+from pokerkit import StandardHighHand
+
+import range_lab as rl
+
+K, ALPHA, EPS, STEEP, BLUFF = 8.0, 0.3, 0.15, 4.0, 0.33  # config A
+BB = 100
+BOOT = 2000
+VARIANTS = {"full": (0, 3, 4, 5), "river_only": (5,)}
+
+
+def river_weights(h, streets, R):
+    """(weights, his river actions, strength) at the river, from the prior and his actions on `streets`."""
+    w = None
+    for st in streets:
+        board = h["board"][:rl.NBOARD[st]]
+        dead = set(h["hole"]) | set(board)
+        w = rl.prior_weights(dead, STEEP) if w is None else {c: v for c, v in w.items() if not set((c[:2], c[2:])) & dead}
+        theirs = [(a, j) for s_, a, j in rl.slumbot_actions(h) if s_ == st]
+        if st == 5:
+            return w, theirs, rl.strength_pct(board, dead) if theirs else None
+        s = rl.strength_pct(board, dead) if theirs else None
+        for a, _ in theirs:
+            w = rl.update(w, a, s, *R["open" if a in ("bet", "check") else "face"], ALPHA, K, EPS, BLUFF)
+
+
+def equity(mine, board, w):
+    b = "".join(board)
+    tot = num = 0.0
+    for c, v in w.items():
+        o = StandardHighHand.from_game(c, b)
+        tot += v
+        num += v * (1.0 if mine > o else 0.5 if mine == o else 0.0)
+    return num / tot
+
+
+def score_hand(h, R):
+    """[(variant, model_equity, call_result, P, C, logged_call)] for each scored decision, plus raises skipped."""
+    river = [(n, d) for n, d in enumerate(d for d in h["decisions"] if d["street"] == 5) if d["to_call"] > 0]
+    raises = sum(d["sent"][0] == "b" for _, d in river)
+    river_idx = [(n, d) for n, d in river if d["sent"][0] in "cf"]
+    if not river_idx or len(h["board"]) < 5:
+        return [], raises
+    board = h["board"]
+    mine = StandardHighHand.from_game("".join(h["hole"]), "".join(board))
+    his = StandardHighHand.from_game("".join(h["bot_hole"]), "".join(board))
+    out = []
+    for v, streets in VARIANTS.items():
+        w, theirs, s = river_weights(h, streets, R)
+        idx = 0
+        for n_dec, d in river_idx:
+            while idx < len(theirs) and theirs[idx][1] <= n_dec:  # only his actions before this decision
+                a = theirs[idx][0]
+                w = rl.update(w, a, s, *R["open" if a in ("bet", "check") else "face"], ALPHA, K, EPS, BLUFF)
+                idx += 1
+            P, C = d["pot"], d["to_call"]
+            res = P if mine > his else -C if mine < his else (P - C) / 2
+            out.append((v, equity(mine, board, w), res, P, C, d["sent"][0] == "c", d["equity"]))
+    return out, raises
+
+
+def bootstrap(per_hand, seed):
+    n = len(per_hand)
+    if not n:
+        return None
+    rng = random.Random(seed)
+    vals = sorted(sum(per_hand[rng.randrange(n)] for _ in range(n)) / BB / n * 100 for _ in range(BOOT))
+    return [vals[int(0.025 * BOOT)], vals[int(0.975 * BOOT) - 1]]
+
+
+def mean(xs):
+    return sum(xs) / len(xs) if xs else None
+
+
+def run(train, score, seed):
+    R = rl.rates([h for h in train if h.get("bot_hole")])
+    rep = {v: {"n_scored": 0, "n_raises_skipped": 0, "switch_call_to_fold": 0, "switch_fold_to_call": 0,
+               "net_chips": 0.0, "hands": []} for v in VARIANTS}
+    cal = {v: {"m_eq": [], "m_win": [], "l_eq": [], "l_win": []} for v in VARIANTS}
+    for h in score:
+        if not h.get("bot_hole"):
+            continue
+        rows, raises = score_hand(h, R)
+        per = {v: 0.0 for v in VARIANTS}
+        for v, eq, res, P, C, logged_call, logged_eq in rows:
+            r, c = rep[v], cal[v]
+            win = 1.0 if res == P else 0.0 if res == -C else 0.5
+            model_call = eq >= C / (P + C)
+            r["n_scored"] += 1
+            for call, tag, e in ((model_call, "m", eq), (logged_call, "l", logged_eq)):
+                if call:
+                    c[tag + "_eq"].append(e)
+                    c[tag + "_win"].append(win)
+            if model_call != logged_call:
+                r["switch_fold_to_call" if model_call else "switch_call_to_fold"] += 1
+                per[v] += res if model_call else -res
+        for v in VARIANTS:
+            rep[v]["n_raises_skipped"] += raises
+            if any(x[0] == v for x in rows):
+                rep[v]["hands"].append(per[v])
+    out = {}
+    for v, r in rep.items():
+        net, hands = sum(r["hands"]), r["hands"]
+        c = cal[v]
+        out[v] = {"n_scored": r["n_scored"], "n_raises_skipped": r["n_raises_skipped"],
+                  "switch_call_to_fold": r["switch_call_to_fold"], "switch_fold_to_call": r["switch_fold_to_call"],
+                  "net_chips": net, "net_bb_per_100": net / BB / len(hands) * 100 if hands else None,
+                  "ci95": bootstrap(hands, seed),
+                  "calib": {"model_equity_mean": mean(c["m_eq"]), "model_win_rate": mean(c["m_win"]),
+                            "logged_equity_mean": mean(c["l_eq"]), "logged_win_rate": mean(c["l_win"])}}
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--train", nargs="+", required=True)
+    ap.add_argument("--score", nargs="+", required=True)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--out")
+    a = ap.parse_args()
+    load = lambda ps: [json.loads(line) for p in ps for line in open(p) if line.strip()]
+    rep = run(load(a.train), load(a.score), a.seed)
+    for v, r in rep.items():
+        print(v, json.dumps(r))
+    if a.out:
+        pathlib.Path(a.out).write_text(json.dumps(rep, indent=1))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
