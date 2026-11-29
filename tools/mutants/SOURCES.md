@@ -77,3 +77,4 @@ expect lists only deterministic killers; flaky killers are noted, not expected
 - LK2 / slumbot_luck: PREDICTED. test_river_showdown_no_all_in_several_streets: the corrections weight by the pot at the deal (400, 1000, 2200), so the pot after the street's betting gives a different street_chips
 - LK3 / slumbot_luck_eval: PREDICTED. a wheel (A2345) must rank as a five-high straight and agree with pokerkit (applied by hand: 3 of 16 eval tests fail, the 19 luck tests still pass)
 - G2 / play_match: PREDICTED. test_trap_empty_log_skips_import (the trap imports with an empty log)
+- SC1 / slumbot_combine: PREDICTED. test_combine_summary_one_line_per_shard_then_headline: the summary must carry the first 12 lines of the combined report, so a shorter head leaves no contiguous match

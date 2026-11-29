@@ -49,6 +49,7 @@ TESTS = {
     "slumbot_exit": (["{py}", "tools/test_slumbot_exit.py"], {"PYTHONPATH": "chipzen"}, 300),
     "slumbot_ci": (["{py}", "tools/test_slumbot_ci.py"], {"https_proxy": "http://127.0.0.1:9"}, 300),
     "slumbot_report": (["{py}", "tools/test_slumbot_report.py"], {}, 300),
+    "slumbot_combine": (["{py}", "tools/test_slumbot_combine.py"], {}, 300),
     "slumbot_luck": (["{py}", "tools/test_slumbot_luck.py"], {}, 600),
     "slumbot_luck_eval": (["{py}", "tools/test_slumbot_luck_eval.py"], {}, 300),
     "opponent_stats": (["{py}", "chipzen/test_opponent_stats.py"], {"PYTHONPATH": "chipzen"}, 900),
