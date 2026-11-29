@@ -172,16 +172,7 @@ struct Decision {
     bool bluff = false;   // true when this bet is made with a hand that cannot win a showdown
 };
 
-#ifndef OPEN_EQ
-#define OPEN_EQ 0.50       // ponytail: fitted; minimum raw equity to open
-#endif
-#ifndef OPEN_SIZE_BB
-#define OPEN_SIZE_BB 2.5
-#endif
-#ifndef OPEN_MAX_BB
-// open only at or under this many big blinds at hand start
-#define OPEN_MAX_BB 1e9
-#endif
+constexpr double kOpenEq = 0.50;  // ponytail: fitted; minimum raw equity to open
 
 // `realizationScale`, `bluffEnabled` and `preflopRealization` exist so tools/bench.py can A/B them;
 // the defaults are the shipping behaviour.
@@ -229,9 +220,8 @@ inline Decision decideFull(const std::vector<Card> &hole,
     // ponytail: the 0.50 cut is fitted, not solved. A solved short-stack
     // open/shove table would replace it.
     // toCall < bb: only the blind difference is owed; more means a raise we did not count, not an open.
-    if (board.empty() && villainRaises == 0 && toCall > 0 && toCall < bb && bb > 0 && equity >= OPEN_EQ &&
-        (stack + bb - toCall) / static_cast<double>(bb) <= OPEN_MAX_BB) {
-        int open = boundedRaise(static_cast<int>(OPEN_SIZE_BB * bb), minRaise, maxRaise);
+    if (board.empty() && villainRaises == 0 && toCall > 0 && toCall < bb && bb > 0 && equity >= kOpenEq) {
+        int open = boundedRaise(static_cast<int>(2.5 * bb), minRaise, maxRaise);
         if (open > 0) { d.action = "raise"; d.amount = open; return d; }
     }
 
