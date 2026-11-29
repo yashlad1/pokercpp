@@ -57,6 +57,8 @@ expect lists only deterministic killers; flaky killers are noted, not expected
 - ST4 / villain_raises: MEASURED (mutant run on 88d10f5, 27 Nov, full kill set: call_narrow, opponent_stats, parity, villain_raises). the opponent's blind post would count as a raise in test_villain_raises.py
 - ST5 / opponent_stats: MEASURED (mutant run on 88d10f5, 27 Nov, full kill set: opponent_stats). test_live_seat_path_from_is_self_without_my_seat_or_decide: with the is_self test inverted the live seat is the other one, so the counts flip
 
+- --jobs (#203) has no mutant: tools/test_mutant_jobs.py runs the committed run.py from a clone of HEAD, so a mutation in a worktree would never be seen by it.
+
 ## Out of scope
 - Metal bias mutants: +0.03 equity and +0.002 equity in the Metal path (A5, PR #96). They need Metal builds.
 
@@ -72,8 +74,19 @@ expect lists only deterministic killers; flaky killers are noted, not expected
 - SE1 / slumbot_exit: PREDICTED. test_unreachable_server_exits_nonzero: every request fails, the session stops early, and the exit code must not be 0
 - MS1 / slumbot_ci: PREDICTED. test_b_failing_session_stops_the_rest: the stub fails session 2 and session 3 must not run
 - MS2 / slumbot_ci: PREDICTED. test_e_failed_report_makes_the_run_red: the session exits 0 but its log is unparseable, so the report crashes and the script must exit non-zero
+- CC1 / check_catalogue: PREDICTED. test_two_matches (an entry whose find matches twice must be reported with its count and exit 1)
 - G1 / import_logs: PREDICTED. test_bare_subcommand_text_does_not_block (the bare pattern matches the dummy process and refuses)
 - LK1 / slumbot_luck: PREDICTED. test_split_counts_half: the split hand needs the tie counted half (eq 23/44, adjusted +909.09, not -15454.5)
 - LK2 / slumbot_luck: PREDICTED. test_river_showdown_no_all_in_several_streets: the corrections weight by the pot at the deal (400, 1000, 2200), so the pot after the street's betting gives a different street_chips
 - LK3 / slumbot_luck_eval: PREDICTED. a wheel (A2345) must rank as a five-high straight and agree with pokerkit (applied by hand: 3 of 16 eval tests fail, the 19 luck tests still pass)
 - G2 / play_match: PREDICTED. test_trap_empty_log_skips_import (the trap imports with an empty log)
+- WH1 / slumbot_why: PREDICTED. test_ties_count_half: the judged decision has a split outcome, and a tie counted 0 changes true_equity and the cause
+- WH2 / slumbot_why: PREDICTED. test_unknown_cards_null_empty_or_missing_do_not_crash (with the key test back in explain, a null or empty bot_hole reaches true_equity and crashes)
+- WH3 / slumbot_why: PREDICTED. test_unknown_cards_final_fold_is_unknown_not_a_crash (a null-cards hand ending in a fold reaches the judged check before explain; with the key test it crashes in true_equity)
+- RL1 / range_lab: PREDICTED. test_update_never_zeroes_a_weight_and_keeps_the_floor (with the blend with the mean removed the weights of weak combos fall below 5% of the mean)
+- RL2 / range_lab: PREDICTED. test_in_top_count_with_tie_at_cutoff (k=2 cuts the b/c tie: ascending keeps b, descending would keep c)
+- NL1 / range_lab: PREDICTED. test_river_decision_ignores_slumbots_response_to_our_bet and test_flop_check_ignores_his_later_bet (a fold or call after our river bet, or his bet after our flop check, must not change the score)
+- PB1 / range_lab: PREDICTED. test_polarised_bet_is_u_shaped_and_bounded, test_bluff_mass_share_matches_requested and test_polarised_river_bet_keeps_weight_on_a_weak_hand (with bluff forced to 0 the bet curve is monotone)
+- RL3 / range_lab: PREDICTED. test_cli_skips_hands_without_slumbots_cards (a hand with a null, empty or missing bot_hole must count in no n; unskipped it crashes in _key)
+- RC1 / river_cf: PREDICTED. test_exact_delta_tie (a tied showdown must net (P - C)/2, not 0)
+- RC2 / river_cf: PREDICTED. test_scoring_set_other_hands_do_not_change_the_score (rates pooled over the scoring set shift with the extra hands)
