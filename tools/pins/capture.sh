@@ -28,8 +28,8 @@ BASE=${PIN_BASE_ENGINE:-${TMPDIR:-/tmp}/pokercpp-pin-base-engine}
 if ! ls "$BASE"/pokercpp_engine_base*.so >/dev/null 2>&1; then
   mkdir -p "$BASE" "$BASE/src"
   git -C "$MAIN" archive c057f40 chipzen montecarlo model | tar -x -C "$BASE/src"
-  sed -i '' 's/PYBIND11_MODULE(pokercpp_engine,/PYBIND11_MODULE(pokercpp_engine_base,/' "$BASE/src/chipzen/pokercpp_engine.cpp"
-  sed -i '' 's/std::random_device rd;/static std::mt19937 pinseed(20251126);/; s/std::mt19937 g(rd());/std::mt19937 g(pinseed());/' "$BASE/src/montecarlo/MonteCarloSimulator.cpp"
+  sed -i.bak 's/PYBIND11_MODULE(pokercpp_engine,/PYBIND11_MODULE(pokercpp_engine_base,/' "$BASE/src/chipzen/pokercpp_engine.cpp" && rm "$BASE/src/chipzen/pokercpp_engine.cpp".bak
+  sed -i.bak 's/std::random_device rd;/static std::mt19937 pinseed(20251126);/; s/std::mt19937 g(rd());/std::mt19937 g(pinseed());/' "$BASE/src/montecarlo/MonteCarloSimulator.cpp" && rm "$BASE/src/montecarlo/MonteCarloSimulator.cpp".bak
   grep -q pinseed "$BASE/src/montecarlo/MonteCarloSimulator.cpp" && ! grep -q 'random_device rd' "$BASE/src/montecarlo/MonteCarloSimulator.cpp"
   EXT=$("$PY" -c 'import sysconfig;print(sysconfig.get_config_var("EXT_SUFFIX"))')
   (cd "$BASE/src" && clang++ -std=c++17 -O2 -shared -fPIC -undefined dynamic_lookup $("$PY" -m pybind11 --includes) \

@@ -1,0 +1,4 @@
+pokercpp (2000 sims/decision) vs opponents, duplicate-dealt, 100 bb deep
+
+vs reference                    +53.3 bb/100   95% CI [+45.0, +61.6]     1000 hands   wins
+coerced 0
