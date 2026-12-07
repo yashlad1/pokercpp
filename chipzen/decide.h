@@ -69,6 +69,8 @@ inline double villainRangeFraction(int villainRaises, int toCall, int pot) {
 constexpr double kPreflopRealization = 0.85;
 // Per opponent call of a bet or raise, the assumed range is multiplied by this. 1.0 = off.
 constexpr double kCallNarrow = 1.0;
+// River call-equity scale: multiplies the shaded equity in the river fold test. 1.0 = off.
+constexpr double kRiverCallScale = 1.0;
 
 // ponytail: depends only on the street, not on position, stack depth or
 // whether the hand is the kind that flops well. Those are the next terms if
@@ -182,7 +184,8 @@ inline Decision decideFull(const std::vector<Card> &hole,
                           double realizationScale = 1.0, bool bluffEnabled = true,
                           double rangeFloor = 0.0, unsigned long long seed = 0,
                           double preflopRealization = kPreflopRealization,
-                          int villainCalls = 0, double callNarrow = kCallNarrow) {
+                          int villainCalls = 0, double callNarrow = kCallNarrow,
+                          double riverCallScale = kRiverCallScale) {
     if (sims <= 0) sims = 5000;
     // The SDK passes to_call uncapped; we can only call our stack.
     if (toCall > stack && stack > 0) { pot -= toCall - stack; toCall = stack; }
@@ -252,7 +255,11 @@ inline Decision decideFull(const std::vector<Card> &hole,
         return d;
     }
 
-    if (shaded <= d.required) { d.action = "fold"; return d; }
+    // On the river a raise-worthy hand keeps its raise; every other call is scaled.
+    const bool riverRaise = board.size() == 5 && equity >= 0.75 &&
+        boundedRaise(static_cast<int>((pot + toCall) * 0.75) + toCall, minRaise, maxRaise) > 0;
+    const double foldEq = (board.size() == 5 && !riverRaise) ? shaded * riverCallScale : shaded;
+    if (foldEq <= d.required) { d.action = "fold"; return d; }
 
     // Raising is judged on raw equity: realization is the cost of calling down, and raising avoids it.
     if (equity >= 0.75) {
