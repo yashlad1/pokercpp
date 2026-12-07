@@ -70,7 +70,7 @@ constexpr double kPreflopRealization = 0.85;
 // Per opponent call of a bet or raise, the assumed range is multiplied by this. 1.0 = off.
 constexpr double kCallNarrow = 1.0;
 // River call-equity scale: multiplies the shaded equity in the river fold test. 1.0 = off.
-constexpr double kRiverCallScale = 1.0;
+constexpr double kRiverCallScale = 0.60;
 
 // ponytail: depends only on the street, not on position, stack depth or
 // whether the hand is the kind that flops well. Those are the next terms if
