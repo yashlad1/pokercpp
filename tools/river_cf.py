@@ -60,11 +60,14 @@ def score_hand(h, R, bluff=BLUFF, scale=None):
     board = h["board"]
     mine = StandardHighHand.from_game("".join(h["hole"]), "".join(board))
     his = StandardHighHand.from_game("".join(h["bot_hole"]), "".join(board))
+    def result(P, C):  # gain of a fold -> call; a call -> fold gains the negative
+        return P if mine > his else -C if mine < his else (P - C) / 2
+
     out = []
     if scale is not None:  # logged bot, but a call whose equity * scale no longer passes the call test folds
         for n_dec, d in river_idx:
             P, C = d["pot"], d["to_call"]
-            res = P if mine > his else -C if mine < his else (P - C) / 2
+            res = result(P, C)
             out.append(("scale", d["equity"] * scale, res, P, C, d["sent"][0] == "c", d["equity"]))
     for v, streets in VARIANTS.items():
         w, theirs, s = river_weights(h, streets, R, bluff)
@@ -75,7 +78,7 @@ def score_hand(h, R, bluff=BLUFF, scale=None):
                 w = rl.update(w, a, s, *R["open" if a in ("bet", "check") else "face"], ALPHA, K, EPS, bluff)
                 idx += 1
             P, C = d["pot"], d["to_call"]
-            res = P if mine > his else -C if mine < his else (P - C) / 2
+            res = result(P, C)
             out.append((v, equity(mine, board, w), res, P, C, d["sent"][0] == "c", d["equity"]))
     return out, raises
 
