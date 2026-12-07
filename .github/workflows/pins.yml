@@ -1,0 +1,61 @@
+name: Pins
+
+# The no-play-change pins (tools/pins/). Checks the pull request against the Linux base
+# results/baselines/2026-11-29-pins-085-linux, captured on this runner type: the engine's sampling differs
+# between platforms (libc++ vs libstdc++, arm64 vs x86-64), so the macOS base 2026-11-26-pins-085 does not
+# match here (80 of 83 checks differ) and is kept for reference only.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pins-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pins:
+    name: Pins
+    # The base was captured on this image; moving to another image means capturing a new base.
+    runs-on: ubuntu-26.04
+    # The capture took 98 s; 20 minutes leaves wide room.
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Full history: capture.sh builds the "september" opponent from c057f40 with `git archive`.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: .github/workflows/ci.yml
+
+      - name: Install Python dependencies
+        run: pip install chipzen-bot==0.7.1 pybind11 pokerkit==0.7.8 pytest numpy==2.5.5
+
+      - name: Show the tools capture.sh uses
+        run: |
+          clang++ --version
+          rsync --version | head -1
+
+      # check.sh runs capture.sh (it builds the engine, the solver and the september engine) and compares.
+      - name: Check the pins
+        run: |
+          mkdir -p "$RUNNER_TEMP/pins"
+          TMPDIR="$RUNNER_TEMP/pins" KEEP=1 PY=python tools/pins/check.sh "$PWD"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          overwrite: true
+          name: pins-${{ github.sha }}
+          path: ${{ runner.temp }}/pins/
+          if-no-files-found: warn
+          retention-days: 90
