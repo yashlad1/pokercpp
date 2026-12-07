@@ -170,8 +170,8 @@
  {
   "id": "D6",
   "file": "chipzen/decide.h",
-  "find": "if (shaded <= d.required) {",
-  "replace": "if (shaded <= d.required + 2.0) {",
+  "find": "if (foldEq <= d.required) {",
+  "replace": "if (foldEq <= d.required + 2.0) {",
   "what": "fold facing a bet",
   "expect": [
    "decide_properties"
