@@ -1,6 +1,6 @@
 # River calibration screen: tuning half and the choice (7 Dec 2026)
 
-Issues #190 (P3), #37. Rule and grid: [2026-12-07-river-calibration-preregistration.md](2026-12-07-river-calibration-preregistration.md) (committed before any run; this file does not change it). Tool: `tools/river_cf.py` at 8728b4d (`--scale`, `--bluff`). Sessions 01 to 17 only; no file from sessions 18 to 35 was passed to any command. Analysis only; no bot play change.
+Issues #190 (P3), #37. Rule and grid: [2026-12-07-river-calibration-preregistration.md](2026-12-07-river-calibration-preregistration.md) (committed before any run; this file does not change it). Tool: `tools/river_cf.py` at 8728b4d (`--scale`, `--bluff`). The tuning grid used sessions 01 to 17 only. The preregistered neutral check N1 read sessions 11 to 35 to reproduce step 1's published numbers; it did not feed the choice. Analysis only; no bot play change.
 
 ## Neutral checks (both passed)
 - **N1:** `--train` 01-10, `--score` 11-35, `--seed 204`: 3,588 scored, 382 raises, 883 fold to call, 25 call to fold, net -37,302 chips. Step 1's numbers, exactly.
