@@ -19,13 +19,13 @@ from pokerkit import StandardHighHand
 
 import range_lab as rl
 
-K, ALPHA, EPS, STEEP, BLUFF = 8.0, 0.3, 0.15, 4.0, 0.33  # config A
+K, ALPHA, EPS, STEEP, BLUFF = 8.0, 0.3, 0.15, 4.0, 0.33  # config A; BLUFF is the --bluff default
 BB = 100
 BOOT = 2000
 VARIANTS = {"full": (0, 3, 4, 5), "river_only": (5,)}
 
 
-def river_weights(h, streets, R):
+def river_weights(h, streets, R, bluff=BLUFF):
     """(weights, his river actions, strength) at the river, from the prior and his actions on `streets`."""
     w = None
     for st in streets:
@@ -37,7 +37,7 @@ def river_weights(h, streets, R):
             return w, theirs, rl.strength_pct(board, dead) if theirs else None
         s = rl.strength_pct(board, dead) if theirs else None
         for a, _ in theirs:
-            w = rl.update(w, a, s, *R["open" if a in ("bet", "check") else "face"], ALPHA, K, EPS, BLUFF)
+            w = rl.update(w, a, s, *R["open" if a in ("bet", "check") else "face"], ALPHA, K, EPS, bluff)
 
 
 def equity(mine, board, w):
@@ -50,7 +50,7 @@ def equity(mine, board, w):
     return num / tot
 
 
-def score_hand(h, R):
+def score_hand(h, R, bluff=BLUFF, scale=None):
     """[(variant, model_equity, call_result, P, C, logged_call)] for each scored decision, plus raises skipped."""
     river = [(n, d) for n, d in enumerate(d for d in h["decisions"] if d["street"] == 5) if d["to_call"] > 0]
     raises = sum(d["sent"][0] == "b" for _, d in river)
@@ -61,13 +61,18 @@ def score_hand(h, R):
     mine = StandardHighHand.from_game("".join(h["hole"]), "".join(board))
     his = StandardHighHand.from_game("".join(h["bot_hole"]), "".join(board))
     out = []
+    if scale is not None:  # logged bot, but a call whose equity * scale no longer passes the call test folds
+        for n_dec, d in river_idx:
+            P, C = d["pot"], d["to_call"]
+            res = P if mine > his else -C if mine < his else (P - C) / 2
+            out.append(("scale", d["equity"] * scale, res, P, C, d["sent"][0] == "c", d["equity"]))
     for v, streets in VARIANTS.items():
-        w, theirs, s = river_weights(h, streets, R)
+        w, theirs, s = river_weights(h, streets, R, bluff)
         idx = 0
         for n_dec, d in river_idx:
             while idx < len(theirs) and theirs[idx][1] <= n_dec:  # only his actions before this decision
                 a = theirs[idx][0]
-                w = rl.update(w, a, s, *R["open" if a in ("bet", "check") else "face"], ALPHA, K, EPS, BLUFF)
+                w = rl.update(w, a, s, *R["open" if a in ("bet", "check") else "face"], ALPHA, K, EPS, bluff)
                 idx += 1
             P, C = d["pot"], d["to_call"]
             res = P if mine > his else -C if mine < his else (P - C) / 2
@@ -88,20 +93,21 @@ def mean(xs):
     return sum(xs) / len(xs) if xs else None
 
 
-def run(train, score, seed):
+def run(train, score, seed, bluff=BLUFF, scale=None):
     R = rl.rates([h for h in train if h.get("bot_hole")])
+    variants = list(VARIANTS) + (["scale"] if scale is not None else [])
     rep = {v: {"n_scored": 0, "n_raises_skipped": 0, "switch_call_to_fold": 0, "switch_fold_to_call": 0,
-               "net_chips": 0.0, "hands": []} for v in VARIANTS}
-    cal = {v: {"m_eq": [], "m_win": [], "l_eq": [], "l_win": []} for v in VARIANTS}
+               "net_chips": 0.0, "hands": []} for v in variants}
+    cal = {v: {"m_eq": [], "m_win": [], "l_eq": [], "l_win": []} for v in variants}
     for h in score:
         if not h.get("bot_hole"):
             continue
-        rows, raises = score_hand(h, R)
-        per = {v: 0.0 for v in VARIANTS}
+        rows, raises = score_hand(h, R, bluff, scale)
+        per = {v: 0.0 for v in variants}
         for v, eq, res, P, C, logged_call, logged_eq in rows:
             r, c = rep[v], cal[v]
             win = 1.0 if res == P else 0.0 if res == -C else 0.5
-            model_call = eq >= C / (P + C)
+            model_call = (logged_call and eq > C / (P + C)) if v == "scale" else eq >= C / (P + C)
             r["n_scored"] += 1
             for call, tag, e in ((model_call, "m", eq), (logged_call, "l", logged_eq)):
                 if call:
@@ -110,7 +116,7 @@ def run(train, score, seed):
             if model_call != logged_call:
                 r["switch_fold_to_call" if model_call else "switch_call_to_fold"] += 1
                 per[v] += res if model_call else -res
-        for v in VARIANTS:
+        for v in variants:
             rep[v]["n_raises_skipped"] += raises
             if any(x[0] == v for x in rows):
                 rep[v]["hands"].append(per[v])
@@ -133,9 +139,13 @@ def main():
     ap.add_argument("--score", nargs="+", required=True)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out")
+    ap.add_argument("--bluff", type=float, default=BLUFF)
+    ap.add_argument("--scale", type=float)
     a = ap.parse_args()
     load = lambda ps: [json.loads(line) for p in ps for line in open(p) if line.strip()]
-    rep = run(load(a.train), load(a.score), a.seed)
+    if a.scale is not None and not 0 < a.scale <= 1:
+        ap.error("--scale must be in (0, 1]")
+    rep = run(load(a.train), load(a.score), a.seed, a.bluff, a.scale)
     for v, r in rep.items():
         print(v, json.dumps(r))
     if a.out:
