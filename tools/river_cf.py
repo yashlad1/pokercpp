@@ -50,6 +50,56 @@ def equity(mine, board, w):
     return num / tot
 
 
+def switch_result(mine, his, P, C):
+    return P if mine > his else -C if mine < his else (P - C) / 2
+
+
+def paired(score, S, seed):
+    """Day 3 check on arm B's own logs (played at river call scale S). A is "S off": fold iff equity <= to_call/(pot+to_call).
+    A switch is a logged fold A would have called; B - A = -result. The check: B's logged call/fold must follow equity*S."""
+    n = raises = switches = 0
+    chk = {"mismatches": 0, "ambiguous": 0, "missing_bot_hole": 0}
+    hands, c_eq, c_win = [], [], []
+    for h in score:
+        net, scored = 0.0, False
+        for d in h["decisions"]:
+            if d["street"] != 5 or d["to_call"] <= 0:
+                continue
+            a = d["sent"][0]
+            if a == "b":
+                raises += 1
+                continue
+            if a not in "cf":
+                continue
+            P, C = d["pot"], d["to_call"]
+            req = C / (P + C)
+            if abs(d["equity"] * S - req) <= S * 0.00005:
+                chk["ambiguous"] += 1
+            elif (a == "f") != (d["equity"] * S <= req):
+                chk["mismatches"] += 1
+            if not h.get("bot_hole"):
+                chk["missing_bot_hole"] += 1
+                continue
+            if len(h["board"]) < 5:
+                continue
+            res = switch_result(StandardHighHand.from_game("".join(h["hole"]), "".join(h["board"])),
+                                StandardHighHand.from_game("".join(h["bot_hole"]), "".join(h["board"])), P, C)
+            scored = True
+            n += 1
+            if a == "f" and d["equity"] > req:
+                switches += 1
+                net -= res
+            if a == "c":
+                c_eq.append(d["equity"])
+                c_win.append(1.0 if res == P else 0.0 if res == -C else 0.5)
+        if scored:
+            hands.append(net)
+    return {"n_scored": n, "n_raises_skipped": raises, "switch_fold_to_call": switches, "net_chips": sum(hands),
+            "net_bb_per_100": sum(hands) / BB / len(hands) * 100 if hands else None,
+            "ci95": bootstrap(hands, seed), "calib": {"logged_equity_mean": mean(c_eq), "logged_win_rate": mean(c_win)},
+            "check": chk}
+
+
 def score_hand(h, R, bluff=BLUFF, scale=None):
     """[(variant, model_equity, call_result, P, C, logged_call)] for each scored decision, plus raises skipped."""
     river = [(n, d) for n, d in enumerate(d for d in h["decisions"] if d["street"] == 5) if d["to_call"] > 0]
@@ -61,7 +111,7 @@ def score_hand(h, R, bluff=BLUFF, scale=None):
     mine = StandardHighHand.from_game("".join(h["hole"]), "".join(board))
     his = StandardHighHand.from_game("".join(h["bot_hole"]), "".join(board))
     def result(P, C):  # gain of a fold -> call; a call -> fold gains the negative
-        return P if mine > his else -C if mine < his else (P - C) / 2
+        return switch_result(mine, his, P, C)
 
     out = []
     if scale is not None:  # logged bot, but a call whose equity * scale no longer passes the call test folds
@@ -138,17 +188,26 @@ def run(train, score, seed, bluff=BLUFF, scale=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--train", nargs="+", required=True)
+    ap.add_argument("--train", nargs="+")
     ap.add_argument("--score", nargs="+", required=True)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out")
     ap.add_argument("--bluff", type=float, default=BLUFF)
-    ap.add_argument("--scale", type=float)
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--scale", type=float)
+    g.add_argument("--paired", type=float, help="score logs are arm B played at river call scale S: paired check against S off")
     a = ap.parse_args()
     load = lambda ps: [json.loads(line) for p in ps for line in open(p) if line.strip()]
     if a.scale is not None and not 0 < a.scale <= 1:
         ap.error("--scale must be in (0, 1]")
-    rep = run(load(a.train), load(a.score), a.seed, a.bluff, a.scale)
+    if a.paired is not None:
+        if not 0 < a.paired <= 1:
+            ap.error("--paired must be in (0, 1]")
+        rep = {"paired": paired(load(a.score), a.paired, a.seed)}
+    elif not a.train:
+        ap.error("--train is required without --paired")
+    else:
+        rep = run(load(a.train), load(a.score), a.seed, a.bluff, a.scale)
     for v, r in rep.items():
         print(v, json.dumps(r))
     if a.out:
