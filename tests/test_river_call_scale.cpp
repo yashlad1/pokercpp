@@ -113,7 +113,7 @@ void testScaleFoldsMarginalCalls() {
             std::printf("  equality case %s tc=%d: e=%.17g s=%.17g -> %s\n", hole, tc, d1.equity, sc, de.action.c_str());
             return;
         }
-    std::printf("  no exact e*s == required state found\n");
+    check(false, "no exact e*s == required state found");
 }
 
 void testRaiseSurvivesScale() {

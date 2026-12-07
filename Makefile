@@ -73,5 +73,5 @@ strict:
 .PHONY: test test_decide_properties test_river_call_scale test_eval_exhaustive test_eval_order test-asan strict clean
 
 clean:
-	rm -f $(TEST_MC) $(TEST_HAND) $(TEST_EQUITY) $(TEST_PROPS) $(TEST_EXHAUSTIVE) $(TEST_ORDER)
+	rm -f $(TEST_MC) $(TEST_HAND) $(TEST_EQUITY) $(TEST_PROPS) $(TEST_EXHAUSTIVE) $(TEST_ORDER) $(TEST_RIVER)
 	rm -rf $(ASAN_DIR)
