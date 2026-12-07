@@ -94,6 +94,9 @@ class Seeder:
         return (x ^ (x >> 31)) or 1
 
 
+PHASES = {0: "preflop", 3: "flop", 4: "turn", 5: "river"}
+
+
 def split_roles(hero, villain):
     """Two agents with the same salt (an A/A run) must not draw the same seeds
     when the swap puts each in the other's seat. Set, never toggled."""
@@ -216,7 +219,7 @@ class Bot:
                 if self.history == "full" or not e["action"].startswith("post_")]
         st = self.GameState(
             hand_number=0 if self.zero else v.hand + 1,
-            phase={0: "preflop", 3: "flop", 4: "turn", 5: "river"}[n],
+            phase=PHASES[n],
             hole_cards=[self.Card.from_str(c) for c in v.hole],
             board=[self.Card.from_str(c) for c in v.board],
             pot=v.pot, your_stack=stack, opponent_stacks=[v.opp_stack],
@@ -266,6 +269,12 @@ class September:
         return d["action"], d["amount"]
 
 
+def _klass(v):
+    """Made-hand class from hole plus board: 3 trips or better, 2 two pair, 1 one pair, 0 none."""
+    counts = sorted(Counter(c[0] for c in v.hole + v.board).values(), reverse=True)
+    return 3 if counts[0] >= 3 else (2 if counts[:2] == [2, 2] else (1 if counts[0] == 2 else 0))
+
+
 class Reference:
     """The strategy Chipzen ships as its reference bot: preflop rank buckets,
     postflop made-hand class. Not strong, but it is what a straightforward
@@ -310,8 +319,7 @@ class Reference:
         return ("check", 0) if v.to_call == 0 else ("fold", 0)
 
     def _postflop(self, v: View):
-        counts = sorted(Counter(c[0] for c in v.hole + v.board).values(), reverse=True)
-        klass = 3 if counts[0] >= 3 else (2 if counts[:2] == [2, 2] else (1 if counts[0] == 2 else 0))
+        klass = _klass(v)
         if klass >= 2:
             if v.villain_raises == 0 and v.max_raise:
                 return "raise", min(max(int(v.pot * 0.66), v.min_raise), v.max_raise)
@@ -354,8 +362,7 @@ class Sizer(Reference):
 
     def _postflop(self, v: View):
         if v.to_call == 0 and v.max_raise > 0:
-            counts = sorted(Counter(c[0] for c in v.hole + v.board).values(), reverse=True)
-            klass = 3 if counts[0] >= 3 else (2 if counts[:2] == [2, 2] else (1 if counts[0] == 2 else 0))
+            klass = _klass(v)
             if klass != 1:
                 size = v.pot // 3 if klass >= 2 else v.pot * 3 // 2
                 return "raise", min(max(size, v.min_raise), v.max_raise)
@@ -372,8 +379,7 @@ class Bluffer(Reference):
         self.p, self.name = p, name
 
     def _postflop(self, v: View):
-        counts = sorted(Counter(c[0] for c in v.hole + v.board).values(), reverse=True)
-        if counts[0] == 1 and zlib.crc32(f"{v.hole}{v.board[:3]}".encode()) / 2**32 < self.p:
+        if _klass(v) == 0 and zlib.crc32(f"{v.hole}{v.board[:3]}".encode()) / 2**32 < self.p:
             if v.to_call == 0 and v.max_raise > 0:
                 return "raise", min(max(int(v.pot * 0.66), v.min_raise), v.max_raise)
             return ("check", 0) if v.to_call == 0 else ("fold", 0)
@@ -565,6 +571,13 @@ def raise_amount_legal(amount, min_raise, max_raise):
     return amount == max_raise if min_raise > max_raise else min_raise <= amount <= max_raise
 
 
+def _check_call(st, view):
+    st.check_or_call()
+    entry = (("check", 0) if view.to_call == 0 else
+             ("all_in" if view.to_call >= view.stack else "call", min(view.to_call, view.stack)))
+    return entry, "check" if view.to_call == 0 else "call"
+
+
 def play_hand(seed: int, agents, blinds=(50, 100), stack=10000, stacks=None):
     """Deal from `seed` and play it out. Returns each seat's chip delta.
 
@@ -589,7 +602,6 @@ def play_hand(seed: int, agents, blinds=(50, 100), stack=10000, stacks=None):
     live = [dict(e) for e in history]
     for e in live:
         del e["is_timeout"]
-    phases = {0: "preflop", 3: "flop", 4: "turn", 5: "river"}
     guard = 0
     while st.status:
         i = st.actor_index
@@ -615,7 +627,7 @@ def play_hand(seed: int, agents, blinds=(50, 100), stack=10000, stacks=None):
             history=list(history), seat=i, dealer_seat=sb, opp_stack=st.stacks[1 - i],
             live_history=list(live),
         )
-        phase = phases.get(len(view.board), "river")
+        phase = PHASES.get(len(view.board), "river")
 
         # The agents answer about equity; legality is enforced here, as bot.py enforces it against valid_actions on the wire.
         action, amount = agents[i].act(view)
@@ -635,19 +647,13 @@ def play_hand(seed: int, agents, blinds=(50, 100), stack=10000, stacks=None):
             entry = ("all_in" if to >= hi else "raise", to)
             live_label = "raise"  # live labels every bet and all-in "raise"
         elif action in ("call", "check") and st.can_check_or_call():
-            st.check_or_call()
-            entry = (("check", 0) if view.to_call == 0 else
-                     ("all_in" if view.to_call >= view.stack else "call", min(view.to_call, view.stack)))
-            live_label = "check" if view.to_call == 0 else "call"
+            entry, live_label = _check_call(st, view)
         elif st.can_fold() and view.to_call > 0:
             st.fold()
             entry = ("fold", 0)
             live_label = "fold"
         elif st.can_check_or_call():
-            st.check_or_call()
-            entry = (("check", 0) if view.to_call == 0 else
-                     ("all_in" if view.to_call >= view.stack else "call", min(view.to_call, view.stack)))
-            live_label = "check" if view.to_call == 0 else "call"
+            entry, live_label = _check_call(st, view)
         else:
             break
         history.append({"seat": i, "action": entry[0], "amount": entry[1],
