@@ -37,7 +37,7 @@ const int BB = 100;
 
 // pot includes the bet we face: pot = potBefore + toCall.
 Decision run(const char *hole, const char *board, int potBefore, int toCall, bool model, int vb, bool button) {
-    return decideFull(cards(hole), cards(board), potBefore + toCall, toCall, 2 * toCall, 20000, 20000, BB, SIMS, 0,
+    return decideFull(cards(hole), cards(board), potBefore + toCall, toCall, toCall ? 2 * toCall : BB, 20000, 20000, BB, SIMS, 0,
                       1.0, true, 0.0, SEED, chipzen::kPreflopRealization, 0, chipzen::kCallNarrow,
                       chipzen::kRiverCallScale, model, vb, button);
 }
