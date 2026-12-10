@@ -35,3 +35,12 @@ Date: 2026-12-10. Issue #221, PR #222 (branch `yash/river-model-221`, head d293f
 
 ## Rule 4
 Nothing ships from this record. Shipping needs a separate PR with the setting on, a new pins base and the full merge bar.
+
+## Addendum (10 Dec, about 18:10 ET, before any gate-2 result was computed)
+- **Sessions per shard:** `slumbot.yml` plays `sessions` per shard: each job plays all of them (seed = run*100+shard, session i uses seed*100+i). So `sessions=52 parallel=4` is 208 sessions, not 13 per job as written above.
+- **Serial runs, time limit:** runs 31 and 32 ran serially (concurrency group). Run 31's shards 2-4 hit the 350-minute limit at 16:58 ET.
+- **Run 31 outcome:** 108 sessions completed (shard1 1-52, shard2 1-20, shard3 1-18, shard4 1-18). Three died mid-session and are dropped whole under the existing rule: shard2 s21, shard3 s19, shard4 s19.
+- **Gate 2 set:** per "104 sessions, in (run, shard, session) order", gate 2 is the first 104 completed: run 31 shard1 1-52, shard2 1-20, shard3 1-18, shard4 1-14.
+- **Run 32** (seeds 3201xx to 3204xx) is outside gate 2.
+- **Disclosure:** while counting, each shard's `report-01.txt` (4 sessions) was printed once. No aggregate or gate statistic was computed, and the rule above leaves no choice those numbers could steer.
+- The GO/STOP rule is unchanged.
