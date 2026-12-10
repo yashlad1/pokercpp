@@ -201,7 +201,8 @@ def play_hand(token, h, hero, rec):
         d = dict(rec)
         decisions.append({"street": len(v.board), "pot": v.pot, "to_call": v.to_call, "sent": incr,
                           "action": action, "amount": amount, "equity": d.get("equity"),
-                          "range": d.get("range"), "bluff": d.get("bluff")})
+                          "range": d.get("range"), "bluff": d.get("bluff"),
+                          "villain_bets": v.villain_raises, "button": me == 1, "river_p": d.get("river_p")})
         r = post("act", {"token": token, "incr": incr})
         token = r.get("token") or token
     p = replay(r["action"])
