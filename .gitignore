@@ -22,6 +22,7 @@ tests/test_decide_properties
 tests/test_eval_exhaustive
 tests/test_eval_order
 tests/test_river_call_scale
+tests/test_river_model
 # image tarballs and local secrets
 *.tar.gz
 .env
