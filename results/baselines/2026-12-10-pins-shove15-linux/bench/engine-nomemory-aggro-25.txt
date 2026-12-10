@@ -1,0 +1,4 @@
+pokercpp (1000 sims/decision) vs opponents, duplicate-dealt, 25 bb deep
+
+vs aggro                        -50.4 bb/100   95% CI [-129.7, +28.9]      400 hands   inconclusive
+coerced 0
