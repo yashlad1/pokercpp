@@ -119,15 +119,15 @@ def _boundary(stack):
                   stack=stack, bb=100)
 
 
-def test_short_stack_boundary_shoves_at_exactly_10bb():
-    d = _boundary(1000)
+def test_short_stack_boundary_shoves_at_exactly_15bb():
+    d = _boundary(1500)
     assert 0.55 <= d["equity"] < 0.62, d
-    assert d["action"] == "raise" and d["amount"] == 1000, d
+    assert d["action"] == "raise" and d["amount"] == 1500, d
 
 
-def test_short_stack_boundary_no_shove_at_10_5bb():
-    d = _boundary(1050)
-    assert not (d["action"] == "raise" and d["amount"] == 1050), d
+def test_short_stack_boundary_no_shove_at_15_5bb():
+    d = _boundary(1550)
+    assert not (d["action"] == "raise" and d["amount"] == 1550), d
 
 
 if __name__ == "__main__":

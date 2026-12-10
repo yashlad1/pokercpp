@@ -29,9 +29,9 @@ PREFLOP = dict(hole=["Qh", "Jd"], board=[], pot=300, to_call=200,
 FLOP = dict(hole=["Qh", "Jd"], board=["Ks", "7c", "2d"], pot=200,
             to_call=100, min_raise=200, max_raise=9000, stack=9000, bb=100)
 
-# 15 bb effective, facing an open. TT folds at realization 0.75 and not at 0.95 (found by scanning all 169 hands).
+# 16 bb effective, facing an open. TT folds at realization 0.75 and not at 0.95 (found by scanning all 169 hands).
 SHORT = dict(hole=["Th", "Td"], board=[], pot=150, to_call=200,
-             min_raise=400, max_raise=1500, stack=1500, bb=100)
+             min_raise=400, max_raise=1600, stack=1600, bb=100)
 
 
 def test_default_is_085():
