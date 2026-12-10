@@ -71,6 +71,16 @@ constexpr double kPreflopRealization = 0.85;
 constexpr double kCallNarrow = 1.0;
 // River call-equity scale: multiplies the shaded equity in the river fold test. 1.0 = off.
 constexpr double kRiverCallScale = 1.0;
+// River win model (#221): when true, a river call/fold facing a bet is decided by riverWinProb. Off = unchanged.
+constexpr bool kRiverModel = false;
+
+// Logistic fit on Slumbot river calls: chance we win at showdown given raw equity, bet/pot, the opponent's
+// bets and raises this hand (blinds excluded), the pot in big blinds and whether we have the button.
+inline double riverWinProb(double equity, double betToPot, int villainBets, double potBB, bool button) {
+    const double z = -2.281 + 1.5695 * equity + 0.313 * betToPot + 0.2628 * villainBets - 0.0056 * potBB +
+                     0.2749 * (button ? 1 : 0);
+    return 1.0 / (1.0 + std::exp(-z));
+}
 
 // ponytail: depends only on the street, not on position, stack depth or
 // whether the hand is the kind that flops well. Those are the next terms if
@@ -171,6 +181,7 @@ struct Decision {
     double range = 1.0;   // fraction of hands the opponent is credited with
     double required = 0.0;// equity the pot price demands
     bool bluff = false;   // true when this bet is made with a hand that cannot win a showdown
+    double riverP = -1.0; // river win model probability, when the model made the call/fold choice
 };
 
 constexpr double kOpenEq = 0.50;  // ponytail: fitted; minimum raw equity to open
@@ -185,7 +196,8 @@ inline Decision decideFull(const std::vector<Card> &hole,
                           double rangeFloor = 0.0, unsigned long long seed = 0,
                           double preflopRealization = kPreflopRealization,
                           int villainCalls = 0, double callNarrow = kCallNarrow,
-                          double riverCallScale = kRiverCallScale) {
+                          double riverCallScale = kRiverCallScale,
+                          bool riverModel = kRiverModel, int villainBets = 0, bool button = false) {
     if (sims <= 0) sims = 5000;
     // The SDK passes to_call uncapped; we can only call our stack.
     if (toCall > stack && stack > 0) { pot -= toCall - stack; toCall = stack; }
@@ -215,7 +227,7 @@ inline Decision decideFull(const std::vector<Card> &hole,
 
     // Short stack: fold-or-shove, judged on raw equity because a shove ends the betting.
     // ponytail: shoving when checked to is a 5x-pot overbet. It is right against callers and wrong against folders, so sizing it by opponent type is planned (Phase 4).
-    if (stackInBB <= 10.0 && equity >= 0.55) {
+    if (stackInBB <= 15.0 && equity >= 0.55) {
         int shove = boundedRaise(maxRaise, minRaise, maxRaise);
         if (shove > 0) { d.action = "raise"; d.amount = shove; return d; }
     }
@@ -223,7 +235,7 @@ inline Decision decideFull(const std::vector<Card> &hole,
     // ponytail: the 0.50 cut is fitted, not solved. A solved short-stack
     // open/shove table would replace it.
     // toCall < bb: only the blind difference is owed; more means a raise we did not count, not an open.
-    if (board.empty() && villainRaises == 0 && toCall > 0 && toCall < bb && bb > 0 && equity >= kOpenEq) {
+    if (board.empty() && villainRaises == 0 && toCall > 0 && toCall < bb && bb > 0 && equity >= (stackInBB > 15.0 ? 0.45 : kOpenEq)) {
         int open = boundedRaise(static_cast<int>(2.5 * bb), minRaise, maxRaise);
         if (open > 0) { d.action = "raise"; d.amount = open; return d; }
     }
@@ -258,6 +270,12 @@ inline Decision decideFull(const std::vector<Card> &hole,
     // On the river a raise-worthy hand keeps its raise; every other call is scaled.
     const bool riverRaise = board.size() == 5 && equity >= 0.75 &&
         boundedRaise(static_cast<int>((pot + toCall) * 0.75) + toCall, minRaise, maxRaise) > 0;
+    if (riverModel && board.size() == 5 && !riverRaise) {
+        d.riverP = riverWinProb(equity, pot > toCall ? toCall / static_cast<double>(pot - toCall) : 0.0,
+                                villainBets, bb > 0 ? pot / static_cast<double>(bb) : 0.0, button);
+        d.action = d.riverP > d.required ? "call" : "fold";
+        return d;
+    }
     const double foldEq = (board.size() == 5 && !riverRaise) ? shaded * riverCallScale : shaded;
     if (foldEq <= d.required) { d.action = "fold"; return d; }
 

@@ -31,7 +31,8 @@ static py::dict decide(const std::vector<std::string> &hole,
                        int stack, int bb, int sims, int villainRaises,
                        double realizationScale, bool bluffEnabled,
                        double rangeFloor, unsigned long long seed,
-                       double preflopRealization, int villainCalls, double callNarrow) {
+                       double preflopRealization, int villainCalls, double callNarrow,
+                       bool riverModel, int villainBets, bool button) {
     if (hole.size() != 2) {
         throw std::invalid_argument("need exactly 2 hole cards");
     }
@@ -44,7 +45,8 @@ static py::dict decide(const std::vector<std::string> &hole,
         py::gil_scoped_release release;
         d = chipzen::decideFull(h, b, pot, toCall, minRaise, maxRaise, stack, bb,
                                 sims, villainRaises, realizationScale, bluffEnabled,
-                                rangeFloor, seed, preflopRealization, villainCalls, callNarrow);
+                                rangeFloor, seed, preflopRealization, villainCalls, callNarrow,
+                                chipzen::kRiverCallScale, riverModel, villainBets, button);
     }
 
     py::dict out;
@@ -55,6 +57,7 @@ static py::dict decide(const std::vector<std::string> &hole,
     out["range"] = d.range;
     out["bluff"] = d.bluff;
     out["required"] = d.required;
+    if (d.riverP >= 0) out["river_p"] = d.riverP;
     return out;
 }
 
@@ -81,5 +84,6 @@ PYBIND11_MODULE(pokercpp_engine, m) {
           py::arg("range_floor") = 0.0, py::arg("seed") = 0ULL,
           py::arg("preflop_realization") = chipzen::kPreflopRealization,
           py::arg("villain_calls") = 0, py::arg("call_narrow") = chipzen::kCallNarrow,
+          py::arg("river_model") = chipzen::kRiverModel, py::arg("villain_bets") = 0, py::arg("button") = false,
           "Return 'fold', 'check', 'call' or 'raise <total>' for the given spot.");
 }

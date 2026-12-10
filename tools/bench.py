@@ -138,8 +138,8 @@ class PokerCpp:
         self.realization_scale = realization_scale
         self.bluff_enabled = bluff_enabled
         self.seeder = Seeder(name)
-        from bot import _villain_calls  # the one counter, shared with the live bot
-        self._villain_calls = _villain_calls
+        from bot import _villain_calls, _villain_raises  # the counters, shared with the live bot
+        self._villain_calls, self._villain_raises = _villain_calls, _villain_raises
 
     def act(self, v: View):
         floor = 0.0
@@ -155,6 +155,9 @@ class PokerCpp:
             seed=self.seeder.next(v.hand),
             villain_calls=self._villain_calls(types.SimpleNamespace(
                 action_history=v.live_history or v.history, your_seat=v.seat)),
+            villain_bets=self._villain_raises(types.SimpleNamespace(
+                action_history=v.live_history or v.history, your_seat=v.seat)),
+            button=v.seat == v.dealer_seat,
             **({} if self.preflop_realization is None
                else {"preflop_realization": self.preflop_realization}),
         )

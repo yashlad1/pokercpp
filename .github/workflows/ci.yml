@@ -91,6 +91,9 @@ jobs:
       - name: Test the preflop realization
         run: python chipzen/test_preflop_realization.py
 
+      - name: Test the open above 15 bb
+        run: python chipzen/test_open_above15.py
+
       - name: Test that suit relabelling keeps the decision
         run: python chipzen/test_suit_relabel.py
 
@@ -193,3 +196,6 @@ jobs:
 
       - name: Test the river call/fold scorer
         run: python tools/test_river_cf.py
+
+      - name: Test the river model A/B scorer
+        run: python -m pytest tools/test_river_cf_model.py -q

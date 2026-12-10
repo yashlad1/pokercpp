@@ -27,7 +27,7 @@ from opponent import Opponent, OpponentStats, parse_actions
 
 logger = logging.getLogger("pokercpp")
 
-VERSION = "4.1.0"
+VERSION = "4.3.0"
 STATE_LOG_LIMIT = 50
 # Count what the opponent does and log it. Nothing reads the counts; False observes and logs nothing.
 STATS_ENABLED = True
@@ -292,6 +292,8 @@ class PokerCppBot(Bot):
                 sims=SIMS,
                 villain_raises=vr,
                 villain_calls=_villain_calls(state),
+                villain_bets=vr,
+                button=state.your_seat == state.dealer_seat,
                 range_floor=self.opponent.range_floor(vr),
             )
             action = self._to_action(d, state, valid)
@@ -305,7 +307,7 @@ class PokerCppBot(Bot):
         logger.info(
             "hand=%s phase=%s pot=%s to_call=%s bb=%s min_raise=%s max_raise=%s "
             "stack=%s seat=%s dealer=%s opp=%s hist=%s hole=%s board=%s legal=%s "
-            "range=%s equity=%s realized=%s required=%s -> %s%s",
+            "range=%s equity=%s realized=%s required=%s villain_bets=%s button=%s river_p=%s -> %s%s",
             state.hand_number, state.phase, state.pot, state.to_call,
             bb, state.min_raise, state.max_raise,
             state.your_stack, state.your_seat,
@@ -318,6 +320,8 @@ class PokerCppBot(Bot):
             f"{d['equity']:.3f}" if d else "n/a",
             f"{d['realized']:.3f}" if d else "n/a",
             f"{d['required']:.3f}" if d else "n/a",
+            vr if d else "n/a", int(state.your_seat == state.dealer_seat),
+            f"{d['river_p']:.4f}" if d and "river_p" in d else "n/a",
             action.action,
             f" {action.amount}" if action.action == "raise" else "",
         )
