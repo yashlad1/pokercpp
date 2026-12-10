@@ -49,7 +49,7 @@ jobs:
       - name: Check the pins
         run: |
           mkdir -p "$RUNNER_TEMP/pins"
-          PY=python tools/pins/capture.sh "$PWD" "$RUNNER_TEMP/pins/out"
+          TMPDIR="$RUNNER_TEMP/pins" KEEP=1 PY=python tools/pins/check.sh "$PWD"
 
       - uses: actions/upload-artifact@v4
         if: always()
