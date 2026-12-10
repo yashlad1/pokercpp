@@ -72,7 +72,7 @@ constexpr double kCallNarrow = 1.0;
 // River call-equity scale: multiplies the shaded equity in the river fold test. 1.0 = off.
 constexpr double kRiverCallScale = 1.0;
 // River win model (#221): when true, a river call/fold facing a bet is decided by riverWinProb. Off = unchanged.
-constexpr bool kRiverModel = false;
+constexpr bool kRiverModel = true;
 
 // Logistic fit on Slumbot river calls: chance we win at showdown given raw equity, bet/pot, the opponent's
 // bets and raises this hand (blinds excluded), the pot in big blinds and whether we have the button.
