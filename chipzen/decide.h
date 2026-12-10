@@ -215,7 +215,7 @@ inline Decision decideFull(const std::vector<Card> &hole,
 
     // Short stack: fold-or-shove, judged on raw equity because a shove ends the betting.
     // ponytail: shoving when checked to is a 5x-pot overbet. It is right against callers and wrong against folders, so sizing it by opponent type is planned (Phase 4).
-    if (stackInBB <= 10.0 && equity >= 0.55) {
+    if (stackInBB <= 15.0 && equity >= 0.55) {
         int shove = boundedRaise(maxRaise, minRaise, maxRaise);
         if (shove > 0) { d.action = "raise"; d.amount = shove; return d; }
     }
