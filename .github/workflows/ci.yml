@@ -193,3 +193,6 @@ jobs:
 
       - name: Test the river call/fold scorer
         run: python tools/test_river_cf.py
+
+      - name: Test the river model A/B scorer
+        run: python -m pytest tools/test_river_cf_model.py -q

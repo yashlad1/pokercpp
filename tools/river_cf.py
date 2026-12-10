@@ -100,6 +100,56 @@ def paired(score, S, seed):
             "check": chk}
 
 
+def paired_model(score, seed):
+    """Arm B's logs played with the river win model on (#221) against live rule A: call iff equity > C/(P+C).
+    check: B's logged c/f must follow river_p <= req (fold)."""
+    n = raises = to_fold = to_call = 0
+    chk = {"mismatches": 0, "ambiguous": 0, "missing_river_p": 0, "missing_bot_hole": 0}
+    hands = []
+    for h in score:
+        net, scored = 0.0, False
+        for d in h["decisions"]:
+            if d["street"] != 5 or d["to_call"] <= 0:
+                continue
+            a = d["sent"][0]
+            if a == "b":
+                raises += 1
+                continue
+            if a not in "cf":
+                continue
+            P, C = d["pot"], d["to_call"]
+            req = C / (P + C)
+            rp = d.get("river_p")
+            if rp is None:
+                chk["missing_river_p"] += 1
+            elif abs(rp - req) <= 0.00003:
+                chk["ambiguous"] += 1
+            elif (a == "f") != (rp <= req):
+                chk["mismatches"] += 1
+            if not h.get("bot_hole"):
+                chk["missing_bot_hole"] += 1
+                continue
+            if len(h["board"]) < 5:
+                continue
+            res = switch_result(StandardHighHand.from_game("".join(h["hole"]), "".join(h["board"])),
+                                StandardHighHand.from_game("".join(h["bot_hole"]), "".join(h["board"])), P, C)
+            scored = True
+            n += 1
+            live_calls = d["equity"] > req
+            if a == "c" and not live_calls:
+                to_fold += 1
+                net += res
+            elif a == "f" and live_calls:
+                to_call += 1
+                net -= res
+        if scored:
+            hands.append(net)
+    return {"n_scored": n, "n_raises_skipped": raises, "switch_call_where_live_folds": to_fold,
+            "switch_fold_to_call": to_call, "net_chips": sum(hands),
+            "net_bb_per_100": sum(hands) / BB / len(hands) * 100 if hands else None,
+            "ci95": bootstrap(hands, seed), "check": chk}
+
+
 def score_hand(h, R, bluff=BLUFF, scale=None):
     """[(variant, model_equity, call_result, P, C, logged_call)] for each scored decision, plus raises skipped."""
     river = [(n, d) for n, d in enumerate(d for d in h["decisions"] if d["street"] == 5) if d["to_call"] > 0]
@@ -196,16 +246,19 @@ def main():
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--scale", type=float)
     g.add_argument("--paired", type=float, help="score logs are arm B played at river call scale S: paired check against S off")
+    g.add_argument("--paired-model", action="store_true", help="score logs are arm B with the river win model on: paired check against the live rule")
     a = ap.parse_args()
     load = lambda ps: [json.loads(line) for p in ps for line in open(p) if line.strip()]
     if a.scale is not None and not 0 < a.scale <= 1:
         ap.error("--scale must be in (0, 1]")
-    if a.paired is not None:
+    if a.paired_model:
+        rep = {"paired_model": paired_model(load(a.score), a.seed)}
+    elif a.paired is not None:
         if not 0 < a.paired <= 1:
             ap.error("--paired must be in (0, 1]")
         rep = {"paired": paired(load(a.score), a.paired, a.seed)}
     elif not a.train:
-        ap.error("--train is required without --paired")
+        ap.error("--train is required without --paired/--paired-model")
     else:
         rep = run(load(a.train), load(a.score), a.seed, a.bluff, a.scale)
     for v, r in rep.items():
