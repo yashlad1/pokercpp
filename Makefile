@@ -46,6 +46,7 @@ test_eval_order: tests/test_eval_order.cpp model/fast_eval.h model/advanced_hand
 	./$(TEST_ORDER)
 
 TEST_RIVER = tests/test_river_call_scale
+TEST_SHOVE15 = tests/test_shove15
 
 test_river_call_scale: tests/test_river_call_scale.cpp chipzen/decide.h $(ENGINE_SRC)
 	$(CXX) $(CXXFLAGS) tests/test_river_call_scale.cpp $(ENGINE_SRC) -o $(TEST_RIVER)
@@ -57,7 +58,11 @@ test_river_model: tests/test_river_model.cpp chipzen/decide.h $(ENGINE_SRC)
 	$(CXX) $(CXXFLAGS) tests/test_river_model.cpp $(ENGINE_SRC) -o $(TEST_RMODEL)
 	./$(TEST_RMODEL)
 
-test: test_hand_evaluator test_monte_carlo test_equity_exact test_decide_properties test_river_call_scale test_river_model test_eval_exhaustive test_eval_order
+test_shove15: tests/test_shove15.cpp chipzen/decide.h $(ENGINE_SRC)
+	$(CXX) $(CXXFLAGS) tests/test_shove15.cpp $(ENGINE_SRC) -o $(TEST_SHOVE15)
+	./$(TEST_SHOVE15)
+
+test: test_hand_evaluator test_monte_carlo test_equity_exact test_decide_properties test_river_call_scale test_river_model test_shove15 test_eval_exhaustive test_eval_order
 	@echo "\n=== All Tests Passed ==="
 
 ASAN_DIR = build-asan
@@ -76,8 +81,8 @@ strict:
 	$(CXX) $(CXXFLAGS) $(STRICTFLAGS) -fsyntax-only $(ENGINE_SRC)
 	@echo "=== Strict warning pass clean ==="
 
-.PHONY: test test_decide_properties test_river_call_scale test_river_model test_eval_exhaustive test_eval_order test-asan strict clean
+.PHONY: test test_decide_properties test_river_call_scale test_river_model test_shove15 test_eval_exhaustive test_eval_order test-asan strict clean
 
 clean:
-	rm -f $(TEST_MC) $(TEST_HAND) $(TEST_EQUITY) $(TEST_PROPS) $(TEST_EXHAUSTIVE) $(TEST_ORDER) $(TEST_RIVER) $(TEST_RMODEL)
+	rm -f $(TEST_MC) $(TEST_HAND) $(TEST_EQUITY) $(TEST_PROPS) $(TEST_EXHAUSTIVE) $(TEST_ORDER) $(TEST_RIVER) $(TEST_RMODEL) $(TEST_SHOVE15)
 	rm -rf $(ASAN_DIR)
