@@ -27,7 +27,7 @@ from opponent import Opponent, OpponentStats, parse_actions
 
 logger = logging.getLogger("pokercpp")
 
-VERSION = "4.2.0"
+VERSION = "4.3.0"
 STATE_LOG_LIMIT = 50
 # Count what the opponent does and log it. Nothing reads the counts; False observes and logs nothing.
 STATS_ENABLED = True

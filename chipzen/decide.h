@@ -235,7 +235,7 @@ inline Decision decideFull(const std::vector<Card> &hole,
     // ponytail: the 0.50 cut is fitted, not solved. A solved short-stack
     // open/shove table would replace it.
     // toCall < bb: only the blind difference is owed; more means a raise we did not count, not an open.
-    if (board.empty() && villainRaises == 0 && toCall > 0 && toCall < bb && bb > 0 && equity >= kOpenEq) {
+    if (board.empty() && villainRaises == 0 && toCall > 0 && toCall < bb && bb > 0 && equity >= (stackInBB > 15.0 ? 0.45 : kOpenEq)) {
         int open = boundedRaise(static_cast<int>(2.5 * bb), minRaise, maxRaise);
         if (open > 0) { d.action = "raise"; d.amount = open; return d; }
     }
