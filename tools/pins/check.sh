@@ -2,14 +2,14 @@
 # No-play-change check: capture the pin set of a checkout and compare it with the committed base.
 #   PY=<python with pybind11 + numpy> tools/pins/check.sh <repo_checkout>
 # Prints one PASS/FAIL line per file and a summary; exits nonzero on any FAIL.
-# Optional: PINBASE=<dir> (default results/baselines/2026-12-10-pins-open45-linux next to this script), KEEP=1 keeps the capture.
+# Optional: PINBASE=<dir> (default results/baselines/2026-12-10-pins-value060-linux next to this script), KEEP=1 keeps the capture.
 # Exemptions (the whole list): meta.commit and meta.coerced in every .json/.jsonl dump; the engine_so_sha256
 # and base_so_sha256 lines of engine.txt; the `coerced ` stdout lines of .txt files. See the base's README.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 : "${PY:?set PY to a python with pybind11 and numpy}"
 [ $# = 1 ] || { echo "usage: PY=... $0 <repo_checkout>" >&2; exit 2; }
-BASE=${PINBASE:-$HERE/../../results/baselines/2026-12-10-pins-open45-linux}
+BASE=${PINBASE:-$HERE/../../results/baselines/2026-12-10-pins-value060-linux}
 BASE=$(cd "$BASE" && pwd)
 new=$(mktemp -d "${TMPDIR:-/tmp}/pins-check.XXXXXX")/out
 [ -n "${KEEP:-}" ] || trap 'rm -rf "$(dirname "$new")"' EXIT

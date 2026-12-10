@@ -143,11 +143,11 @@ def b2_git_sha_matches_head():
 def b3_match_start_line():
     bi = _eng.build_info()
     n = len(records); bot.PokerCppBot().on_match_start({})
-    want = "pokercpp v4.3.0 commit=abc1234 engine=%s preflop=%s call_narrow=%s" % (
+    want = "pokercpp v4.4.0 commit=abc1234 engine=%s preflop=%s call_narrow=%s" % (
         bi["git_sha"], bi["preflop_realization"], bi["call_narrow"])
     report("build line is exact", want in msgs(n), msgs(n))
     report("build line shows preflop=0.85 call_narrow=1.0", any(" preflop=0.85 call_narrow=1.0" in m for m in msgs(n)), msgs(n))
-    report("bot.VERSION is 4.3.0", bot.VERSION == "4.3.0", bot.VERSION)
+    report("bot.VERSION is 4.4.0", bot.VERSION == "4.4.0", bot.VERSION)
 
 def b4_stale_engine():
     stale = types.SimpleNamespace()  # no build_info
@@ -158,7 +158,7 @@ def b4_stale_engine():
         got = msgs(n)
     finally:
         bot.pokercpp_engine, sys.modules["pokercpp_engine"] = old_bot, old_mod
-    want = "pokercpp v4.3.0 commit=abc1234 engine=missing"
+    want = "pokercpp v4.4.0 commit=abc1234 engine=missing"
     report("stale engine logs engine=missing", want in got, got)
     report("stale engine omits preflop and call_narrow", not any("call_narrow=" in m or "preflop=" in m for m in got), got)
 

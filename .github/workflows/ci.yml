@@ -94,6 +94,9 @@ jobs:
       - name: Test the open above 15 bb
         run: python chipzen/test_open_above15.py
 
+      - name: Test the value bet at 0.60
+        run: python chipzen/test_value060.py
+
       - name: Test that suit relabelling keeps the decision
         run: python chipzen/test_suit_relabel.py
 

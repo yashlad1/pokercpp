@@ -243,7 +243,7 @@ inline Decision decideFull(const std::vector<Card> &hole,
     if (toCall <= 0) {
         const int target = boundedRaise(static_cast<int>(pot * 0.66), minRaise, maxRaise);
 
-        if (shaded >= 0.62 && target > 0) {
+        if (shaded >= 0.60 && target > 0) {
             d.action = "raise";
             d.amount = target;
             return d;
