@@ -113,8 +113,8 @@
  {
   "id": "D1",
   "file": "chipzen/decide.h",
-  "find": "toCall < bb && bb > 0 && equity >= kOpenEq) {",
-  "replace": "toCall < bb && bb > 0 && equity < kOpenEq) {",
+  "find": "toCall < bb && bb > 0 && equity >= (stackInBB > 15.0 ? 0.45 : kOpenEq)) {",
+  "replace": "toCall < bb && bb > 0 && equity < (stackInBB > 15.0 ? 0.45 : kOpenEq)) {",
   "what": "SB open comparison flipped",
   "expect": [
    "sdk",
